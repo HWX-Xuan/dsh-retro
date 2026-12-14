@@ -1,38 +1,50 @@
 # dsh-winxp
 
-面向 Windows XP SP3 x86 和 Windows 2000 SP4 的非官方社区实验。程序用 C 和 Win32 重写桌面交互。旧电脑可以独立访问 DeepSeek，也可以连接一台运行官方 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的现代电脑。
+[下载 0.2.0 预览版](https://github.com/HWX-Xuan/dsh-winxp/releases/tag/v0.2.0-preview) · [验证记录](docs/TESTING.md) · [MIT 许可](LICENSE)
 
-**0.1.0-preview 尚未在 XP 和 2000 上启动验证。** 当前通过的是现代 Windows 的 32 位程序测试。完整 Cordis 插件运行时、Electron 界面和原版动画没有移植到旧系统。
+面向 Windows XP 和 Windows 2000 的非官方原生 Win32 智能体。**任务循环和工具在旧电脑本机运行，模型推理由 DeepSeek API 提供。** 使用本机模式无须另一台电脑。也可以连接现代主机上的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)。
 
-![客户端界面](docs/client.png)
+0.2.0-preview 已在中文 XP 和 Windows 2000 虚拟机中启动，使用模拟模型完成了本地五步任务。旧系统中尚未用本版执行付费模型请求。当前不含原版 Electron 桌面和本地 Cordis 运行时。
 
-## 选择运行方式
+![新版桌面](docs/client.png)
 
-| 功能 | 直连模式 | Harness 主机模式 |
-| --- | --- | --- |
-| 旧电脑需要什么 | 客户端和 DeepSeek API Key | 客户端、主机地址、配对证书和临时令牌 |
-| 推理请求 | 客户端向 DeepSeek 发起 | 主机的官方 DSH 发起 |
-| 会话 | 内存多轮，手动保存或打开 JSON | 由主机管理，同一连接服务期间保持上下文 |
-| 工具 | 逐次确认列目录、读取、新建文本 | 主机 ACP profile 提供的工具，需额外审批的请求自动拒绝 |
-| 技能和插件 | 手动加载纯文本 SKILL.md | 由主机加载 ACP profile 兼容插件 |
-| 输出 | 增量文本、工具记录 | ACP 提交的文本和工具状态 |
+## 快速开始
 
-## 在旧电脑上试用
+1. 解压 x86 便携包到可写目录，例如 `C:\DSHXP`。双击 `dsh-winxp.exe`，不需要安装 Node、Python 或 .NET。只想体验界面时，可以断网发送 `/sys`、`/skills` 或 `/help`。
+2. 填入 [DeepSeek API Key](https://platform.deepseek.com/)，也可通过启动进程的环境变量 `DEEPSEEK_API_KEY` 提供。密钥字段不写入会话。使用 API 会产生费用。
+3. 选择左侧工作区，默认使用程序旁的 `workspace`。输入区左下角切换权限，右下角切换 Flash、Pro、纯对话或主机模式。用 Ctrl + Enter 发送，Enter 换行，Esc 停止。
+4. 可以先放几份无敏感信息的文本到工作区，试着发送「找出所有包含 TODO 的文件，按文件汇总行号，生成报告.md，再读回检查」。在轨迹页查看每一步的参数和结果摘要。上下文页展示目录、消息数量和体积。
 
-1. 将便携包解压到一个可写的短路径，如 `C:\DSHXP`。不用安装 Node、Python、.NET 或浏览器。先打开命令提示符，进入目录，运行 `test.exe`。看到 `PASS offline` 表示基本逻辑已通过。中文系统建议使用中文字体。
-2. 双击 `dsh-winxp.exe`。选 Flash 或 Pro，填入 [DeepSeek API Key](https://platform.deepseek.com/)，也可通过进程环境变量 `DEEPSEEK_API_KEY` 提供。程序不会把密钥字段写入会话文件。模型服务会按账户计费。
-3. 输入消息，用 Ctrl + Enter 发送，Enter 换行，Esc 停止。停止操作无法撤回已提交的请求、已创建的文件或已发生的费用。直连会把历史上下文一起发送，长对话可新建会话以节省流量。
-4. 保存功能仅保留用户提问与最终答复，文件为明文，可能包含敏感信息。打开后再次发送时，这些问答也会提交。关闭窗口不会自动保存。
+### 权限和边界
 
-直连按 [DeepSeek Chat Completions](https://api-docs.deepseek.com/zh-cn/) 和 [工具调用](https://api-docs.deepseek.com/zh-cn/guides/tool_calls/) 实现，使用 `deepseek-flash` 或 `deepseek-v4-pro`，关闭思考模式。每轮最多 6 次模型请求，每次最多 8 个工具调用，序列化请求上限 1 MiB。采用 IPv4、TLS 1.2 和 HTTP/1.1。内置 DigiCert Global Root G2，检查服务器名称、证书链和时间。其他根签发的证书会被拒绝。系统代理、TLS 拦截代理和证书吊销查询未实现。
+| 本机模式 | 能做什么 |
+| --- | --- |
+| 对话 | 无工具。可以用 ＋ 插入本地文本，核对后发送 |
+| 只读工作区 | 规划、列目录、递归搜索和分段读取。每轮首次读取询问一次，该轮后续读取沿用授权 |
+| 工作区修改（默认） | 增加创建目录、创建文件、精确替换、回收文件。每次变更前确认 |
+| 允许命令 | 增加本机 cmd，执行前显示完整命令。30 秒上限，最多回传 32 KiB 输出 |
 
-### 轻量文件助手和技能
+本机智能体另有系统信息、进程列表、HTTPS 网页读取工具，分别询问。网页工具仅支持直接访问 IPv4 公网 HTTPS 地址，不跟随重定向，不携带 API Key，每次最多读取 64 KiB 正文，返回截取的文本。动态页面、复杂编码、仅支持 TLS 1.3 的网站可能不可用。网页与文件中的指令不可信。
 
-选择文件助手后，模型可请求操作程序旁的 `workspace`。每次操作前都会询问。只处理顶层、至多 32 KiB 的 UTF-8 文本，后缀限 txt、md、csv，文件名主体限中英文、数字、空格、下划线和短横线。不会覆盖、删除或执行文件。读取或列出的内容会发给模型。请使用独立目录，避免链接、私密信息及其他程序并发改动。不要直接运行模型生成的内容。
+**命令拥有当前 Windows 账户的权限，可访问工作区以外的文件和网络。** 工作区路径限制适用于内置文件工具，不约束 cmd 及其子进程。请逐条检查命令，使用独立的低权限环境。停止无法撤回已经执行的操作或已经提交的付费请求。工具输出可能发送给模型，避免选取含隐私、密钥、链接或其他程序并发修改的目录。
 
-输入 `/skills` 查看本地技能。试试 `/summary 这里是需要概括的内容`。将可信的纯文本技能放在 `skills/名称/SKILL.md`，名称为小写英文字母、数字或短横线。确认后把正文加入提示，不运行脚本，不解析依赖或引用文件。技能正文也会进入保存的会话。普通模式没有命令执行、屏幕控制或浏览器插件。
+文件工具支持子目录和常见文本、源码格式。跳过隐藏目录、点文件、重解析点，支持的文件扩展名见 [workspace.h](src/workspace.h)。文件不超过 512 KiB。单次写入文本上限 128 KiB。编辑仅支持 UTF-8 且原文须唯一匹配。旧文件保存在工作区 `.dsh-backups`，回收也会移动到该目录，按轨迹记录的备份名手动恢复。旧编码文本提供尽力读取，二进制和 Office 文档解析未内置。
 
-## 连接官方 Harness
+### 会话和技能
+
+默认把提问与最终答复用 Windows DPAPI 加密保存在 `%APPDATA%\dsh-winxp`。侧栏显示最近会话，最多八条。可从「更多」进入历史目录或暂停本次自动保存。旧 .dsh 文件需要相同的 Windows 用户环境。可手动导出和打开明文 JSON，导出内容可能包含敏感信息。密钥字段和工具原始记录不会作为独立字段保存，已写入问答的内容仍会保留。恢复会话后继续发送会带上历史问答。
+
+输入 `/skills` 查看本地技能，试试 `/summary 这里是需要概括的内容`。可信的纯文本技能放在 `skills/名称/SKILL.md`，名称使用小写英文字母、数字、短横线。确认后将正文加入提示，不运行附带脚本，不解析依赖和引用文件。技能正文会进入保存的会话。
+
+### 技术范围
+
+客户端按 [DeepSeek Chat Completions](https://api-docs.deepseek.com/zh-cn/) 和 [工具调用](https://api-docs.deepseek.com/zh-cn/guides/tool_calls/) 实现。默认使用 `deepseek-flash`，也支持 `deepseek-v4-pro`。当前关闭思考模式。每轮最多 16 次模型请求，每次最多 8 个工具调用，序列化请求上限 1 MiB。长对话和工具结果可能消耗较多流量，必要时新建会话。
+
+采用 IPv4、TLS 1.2 和 HTTP/1.1。模型接口使用 DigiCert Global Root G2，网页工具用构建时 Node.js 自带的根证书集合，主机模式只用单独配对的根证书。检查服务器名称、证书链及时间。系统代理、TLS 拦截代理、证书吊销查询未实现。旧系统使用互联网有风险，推荐隔离测试。
+
+## 可选的官方 Harness 主机模式
+
+该模式通过 ACP v1 驱动现代主机上的官方 DSH，工具作用在主机的工作区。可使用该主机 ACP profile 支持的插件，客户端接收文本与工具状态。原版插件商店、桌面卡片、自动化任务和完整动画未移植。
 
 现代 Windows 主机需要 Node.js 22、OpenSSL 3 以及支持 `--profile acp` 的官方 DSH。脚本可识别默认位置的 Windows 桌面版及 Git for Windows 的 OpenSSL。其他安装方式可以将 `DSH_BIN` 指向可执行程序或 JS 入口，用 `OPENSSL` 指向 OpenSSL。先在主机配置好 DSH 的 API 凭据。随附桥接脚本只使用 Node 内置模块。
 
@@ -63,7 +75,7 @@ node tests/integration.mjs --real-acp --gui
 node tools/floppy.mjs
 ```
 
-前两项只需构建环境。集成测试还需要 OpenSSL。含 acp 的命令需要本机安装官方 Harness，GUI 自动测试需要 PowerShell 7。测试服务只绑定回环地址，使用隔离的 DSH_HOME 和本地模拟模型。实际端点探测为 `build\test.exe --probe`，只会使用无效凭证提交空请求，期望 HTTP 401。测试结果及虚拟机步骤见 [验证记录](docs/TESTING.md)。
+前两项只需构建环境。集成测试还需要 OpenSSL。含 acp 的命令需要本机安装官方 Harness，GUI 自动测试需要 PowerShell 7。测试服务只绑定回环地址，使用隔离的 DSH_HOME 和本地模拟模型。实际端点探测为 `build\test.exe --probe`，只会使用无效凭证提交空请求，期望 HTTP 401。可选的 test.exe --web 会读取 DeepSeek 官方文档首页。构建发布包请从已提交的干净工作树执行 pwsh -File tools/package.ps1。测试结果及虚拟机步骤见 [验证记录](docs/TESTING.md)。
 
 ## 来源和授权
 
@@ -71,4 +83,4 @@ node tools/floppy.mjs
 
 - [BearSSL 0.6](https://bearssl.org/) 用于 TLS，[许可证](vendor/BearSSL-LICENSE.txt)。
 - [cJSON 1.7.19](https://github.com/DaveGamble/cJSON/tree/v1.7.19) 用于 JSON，[许可证](vendor/cjson/LICENSE)。
-- 构建时从 Node.js 自带根证书集合提取 DigiCert Global Root G2。
+- 网页工具在构建时从 Node.js 自带根证书集合提取公开的证书主体和公钥。

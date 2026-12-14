@@ -15,7 +15,7 @@ static void render_client(HWND h,int page) {
     HGDIOBJ old=SelectObject(dc,bmp);
     SendMessageW(h,WM_PRINTCLIENT,(WPARAM)dc,PRF_CLIENT);
     for(int i=MODE;i<LAST;i++) {
-        if(i==HOST&&!bridgeMode) continue;
+        if(!ui[i]||!IsWindowVisible(ui[i]))continue;
         HWND child=ui[i];
         GetWindowRect(child,&r);
         MapWindowPoints(NULL,h,(LPPOINT)&r,2);

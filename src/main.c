@@ -48,6 +48,11 @@ static int savefile(const wchar_t *path,const char *s,DWORD mode) {
 }
 static void display(const char *s);
 static int confirm(const wchar_t *text);
+#ifdef TEST
+#define trace_update() ((void)0)
+#else
+static void trace_update(void);
+#endif
 typedef struct {char *s;size_t len,cap;} Buffer;
 static int append(Buffer *b,const char *s) {
     size_t n=strlen(s);

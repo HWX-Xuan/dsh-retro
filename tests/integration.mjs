@@ -30,7 +30,7 @@ const tls=https({cert:readFileSync('pair/server.pem'),key:readFileSync('pair/ser
   const body=JSON.parse(data)
   assert.equal(req.headers.authorization,'Bearer offline-test')
   assert.equal(body.model,'deepseek-flash')
-  assert.equal(body.tools.length,3)
+  assert.ok(body.tools.some(t=>t.function.name==="edit_file"));assert.equal(body.messages.shift().role,"system")
   assert.equal(body.messages[0].content,'你好 XP')
   res.writeHead(200,{'content-type':'text/event-stream'})
   const send=delta=>res.write('data: '+JSON.stringify({choices:[{delta}]})+'\r\n\r\n')

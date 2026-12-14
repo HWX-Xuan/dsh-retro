@@ -8,10 +8,10 @@ node tests/integration.mjs
 if($LASTEXITCODE){throw 'Test failed'}
 node tools/floppy.mjs
 if($LASTEXITCODE){throw 'Floppy failed'}
-$base='dsh-winxp-0.1.0-preview'
+$base='dsh-winxp-0.2.0-preview'
 $stage=Join-Path 'build' ('package-'+[guid]::NewGuid().ToString('N'))
 [void](New-Item -ItemType Directory -Path $stage)
-foreach($name in 'bridge/acp.mjs','bridge/pair.mjs','bridge/server.mjs','skills/summary/SKILL.md','docs/client.png','docs/acp.png','docs/TESTING.md','vendor/BearSSL-LICENSE.txt','vendor/cjson/LICENSE','LICENSE','README.md') {
+foreach($name in 'bridge/acp.mjs','bridge/pair.mjs','bridge/server.mjs','skills/summary/SKILL.md','docs/client.png','docs/xp.png','docs/win2000.png','docs/TESTING.md','vendor/BearSSL-LICENSE.txt','vendor/cjson/LICENSE','LICENSE','README.md') {
     $dest=Join-Path $stage $name
     [void](New-Item -ItemType Directory -Force -Path (Split-Path $dest))
     Copy-Item -LiteralPath $name -Destination $dest

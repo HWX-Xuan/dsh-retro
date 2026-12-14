@@ -1,6 +1,7 @@
 /* One request at a time. Keep the old system TLS stack out of the connection. */
 #include "bearssl.h"
 #include "root.h"
+#include "anchors.h"
 static CRITICAL_SECTION socketLock;
 static SOCKET active=INVALID_SOCKET;
 static volatile LONG cancelled;
@@ -41,7 +42,7 @@ static int handshake(Conn *c,const char *host,int bridge) {
         BR_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,BR_TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
         BR_TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,BR_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256};
     br_x509_decoder_init(&c->cert,append_dn,c);
-    if(bridge) {
+    if(bridge==1) {
         DWORD size;
         char *data=readfile(L"bridge.der",8192,&size);
         if(!data) return 0;
@@ -53,7 +54,8 @@ static int handshake(Conn *c,const char *host,int bridge) {
     c->ca.dn.data=c->dn;
     c->ca.pkey=*pk;
     c->ca.flags=BR_X509_TA_CA;
-    br_ssl_client_init_full(&c->ssl,&c->x509,&c->ca,1);
+    if(bridge==2)br_ssl_client_init_full(&c->ssl,&c->x509,web_roots,sizeof web_roots/sizeof *web_roots);
+    else br_ssl_client_init_full(&c->ssl,&c->x509,&c->ca,1);
     br_ssl_engine_set_versions(&c->ssl.eng,BR_TLS12,BR_TLS12);
     br_ssl_engine_set_suites(&c->ssl.eng,suites,sizeof suites/sizeof suites[0]);
     br_ssl_engine_set_buffer(&c->ssl.eng,c->buf,sizeof c->buf,1);

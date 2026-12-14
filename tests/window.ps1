@@ -30,12 +30,13 @@ function Save-ClientView([string]$path) {
         $bmp.Dispose()
     }
 }
+$env:APPDATA=(Get-Location).Path
 $env:DEEPSEEK_API_KEY=''
 $p=Start-Process -FilePath .\dsh-winxp.exe -PassThru -WindowStyle Hidden
 $hwnd=[IntPtr]::Zero
 try {
     for($i=0;$i -lt 70;$i++){
-        $hwnd=[NativeXP]::FindWindowEx(0,$hwnd,'DshWinXP','dsh-winxp  /  0.1.0-preview')
+        $hwnd=[NativeXP]::FindWindowEx(0,$hwnd,'DshWinXP','dsh-winxp  /  0.2.0-preview')
         if($hwnd -ne 0){
             $owner=0
             [void][NativeXP]::GetWindowThreadProcessId($hwnd,[ref]$owner)
@@ -44,8 +45,8 @@ try {
         Start-Sleep -Milliseconds 100
     }
     if(!$hwnd -or $owner -ne $p.Id){throw "No test window. Exited $($p.HasExited) code $($p.ExitCode)"}
-    [void][NativeXP]::MoveWindow($hwnd,30,30,796,619,$true)
-    if((Get-ControlText 107) -notmatch '你好'){throw 'Welcome text missing'}
+    [void][NativeXP]::MoveWindow($hwnd,30,30,996,720,$true)
+    if((Get-ControlText 113) -notmatch 'Flash'){throw 'Model button missing'}
     Save-ClientView 'window.png'
     [void][NativeXP]::Send($hwnd,273,109,0)
     if((Get-ControlText 111) -notmatch 'API Key'){throw 'Empty key accepted'}

@@ -14,7 +14,7 @@ for (const f of files) {
   const imports=execFileSync(process.env.OBJDUMP||'objdump',['-p',f],{encoding:'utf8'})
   const dlls=[...imports.matchAll(/DLL Name: (\S+)/gi)].map(m=>m[1].toLowerCase())
   assert.ok(dlls.length)
-  const allowed=['user32.dll','gdi32.dll','comdlg32.dll','kernel32.dll','advapi32.dll','ws2_32.dll','msvcrt.dll']
+  const allowed=['user32.dll','shell32.dll','ole32.dll','crypt32.dll','gdi32.dll','comdlg32.dll','kernel32.dll','advapi32.dll','ws2_32.dll','msvcrt.dll']
   for(const name of dlls) assert.ok(allowed.includes(name),name)
   assert.doesNotMatch(imports,/\b(GetTickCount64|InitializeCriticalSectionEx|GetAddrInfoW|getaddrinfo|GetModuleHandleExW|GetFileSizeEx|SetDefaultDllDirectories|BCrypt\w+|GetSystemTimePreciseAsFileTime)\b/i)
   const disasm=execFileSync(process.env.OBJDUMP||'objdump',['-d',f],{encoding:'utf8',maxBuffer:8*1024*1024})
