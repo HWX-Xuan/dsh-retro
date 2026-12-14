@@ -1,0 +1,13 @@
+/build/
+/dist/
+/pair/
+/workspace/
+/bridge.der
+*.key
+*.pem
+*.flp
+*.exe
+*.zip
+*.vmdk
+*.vmx
+.env
