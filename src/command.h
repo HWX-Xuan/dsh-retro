@@ -47,7 +47,51 @@ static void drain(HANDLE pipe,char *bytes,DWORD *used) {
         for(DWORD j=0;j<take;j++) bytes[(*used)++]=block[j]?block[j]:' ';
     }
 }
-static char *run_command(const wchar_t *dir,const char *line) {
+/* A single asynchronous process tree per desktop session. Background thread
+   only touches live handles, cancellation and its own bounded output. */
+typedef struct {
+    HANDLE process,job,pipe,thread;
+    volatile LONG stop;
+    CRITICAL_SECTION lock;
+    char bytes[32769];
+    DWORD used,code;
+    int timed_out;
+} Background;
+static Background *background;
+static DWORD WINAPI monitor_job(void *ptr){
+    Background *b=ptr;DWORD start=GetTickCount();
+    for(;;){
+        EnterCriticalSection(&b->lock);drain(b->pipe,b->bytes,&b->used);LeaveCriticalSection(&b->lock);
+        if(WaitForSingleObject(b->process,25)==WAIT_OBJECT_0)break;
+        if(b->stop||(b->timed_out=(GetTickCount()-start>=600000)))break;
+    }
+    TerminateJobObject(b->job,1);WaitForSingleObject(b->process,1500);
+    EnterCriticalSection(&b->lock);drain(b->pipe,b->bytes,&b->used);LeaveCriticalSection(&b->lock);
+    GetExitCodeProcess(b->process,&b->code);
+    return 0;
+}
+static void close_job(void){
+    Background *b=background;if(!b)return;
+    InterlockedExchange(&b->stop,1);WaitForSingleObject(b->thread,INFINITE);
+    CloseHandle(b->thread);CloseHandle(b->job);CloseHandle(b->process);CloseHandle(b->pipe);
+    DeleteCriticalSection(&b->lock);free(b);background=NULL;
+}
+static char *job_report(int stop){
+    Background *b=background;if(!b)return _strdup("No job.");
+    if(stop){InterlockedExchange(&b->stop,1);WaitForSingleObject(b->thread,INFINITE);}
+    char status[100]="running\n";
+    if(WaitForSingleObject(b->thread,0)==WAIT_OBJECT_0)
+        wsprintfA(status,"exit=%lu%s\n",b->code,b->timed_out?" timeout":"");
+    EnterCriticalSection(&b->lock);
+    char *s=decode_text(b->bytes,CP_OEMCP);
+    LeaveCriticalSection(&b->lock);
+    Buffer out={0};append(&out,status);append(&out,s);free(s);return out.s;
+}
+static char *launch_command(const wchar_t *dir,const char *line,int async) {
+    if(async&&background){
+        if(WaitForSingleObject(background->thread,0)!=WAIT_OBJECT_0)return _strdup("A background job is already running.");
+        close_job();
+    }
     if(!*line||strlen(line)>550||strpbrk(line,"\r\n")) return _strdup("Provide one command, up to 550 bytes.");
     wchar_t *cmd=wide(line),shell[MAX_PATH],args[900],question[1600];
     for(wchar_t *q=cmd;*q;q++) {
@@ -55,8 +99,8 @@ static char *run_command(const wchar_t *dir,const char *line) {
             free(cmd);return _strdup("Unsupported control characters.");
         }
     }
-    wsprintfW(question,L"允许在本机运行以下命令？\n\n目录  %s\n\n%s\n\n命令使用当前用户权限，可访问工作区之外的文件及网络。输出会返回模型。最多运行 30 秒。",dir,cmd);
-    if(cancelled||!confirm(question)||cancelled) {free(cmd);return _strdup("Denied by user.");}
+    wsprintfW(question,L"允许在本机运行以下命令？\n\n目录  %s\n\n%s\n\n命令使用当前用户权限，可访问工作区之外的文件及网络。输出会返回模型。%s",dir,cmd,async?L"后台运行，最多 10 分钟。":L"最多运行 120 秒。");
+    if(cancelled||(permission!=FULL_ACCESS&&!confirm(question))||cancelled) {free(cmd);return _strdup("Denied by user.");}
     if(GetSystemDirectoryW(shell,MAX_PATH)>=MAX_PATH-10){free(cmd);return _strdup("System directory unavailable.");}
     lstrcatW(shell,L"\\cmd.exe");
     wsprintfW(args,L"cmd.exe /d /s /c \"%s\"",cmd);free(cmd);
@@ -75,13 +119,27 @@ static char *run_command(const wchar_t *dir,const char *line) {
     if(!AssignProcessToJobObject(job,pi.hProcess)||ResumeThread(pi.hThread)==(DWORD)-1) {
         TerminateProcess(pi.hProcess,1);goto end;
     }
+    if(async){
+        Background *b=calloc(1,sizeof *b);
+        if(b){
+            InitializeCriticalSection(&b->lock);
+            b->job=job;b->pipe=rd;b->process=pi.hProcess;
+            b->thread=CreateThread(NULL,0,monitor_job,b,0,NULL);
+            if(b->thread){
+                background=b;job=rd=pi.hProcess=NULL;
+                answer=_strdup("Started. Use job_output or job_stop.");goto end;
+            }
+            DeleteCriticalSection(&b->lock);free(b);
+        }
+        TerminateJobObject(job,1);goto end;
+    }
     DWORD start=GetTickCount(),used=0,code=0;
     char *bytes=calloc(32769,1);
     int timedOut=0;
     for(;;){
         drain(rd,bytes,&used);
         if(WaitForSingleObject(pi.hProcess,15)==WAIT_OBJECT_0) break;
-        if(cancelled||(timedOut=(GetTickCount()-start>=30000))) break;
+        if(cancelled||(timedOut=(GetTickCount()-start>=120000))) break;
     }
     TerminateJobObject(job,1);
     WaitForSingleObject(pi.hProcess,1500);

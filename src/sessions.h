@@ -5,13 +5,43 @@ typedef struct {wchar_t path[MAX_PATH],title[64];FILETIME stamp;} Recent;
 static Recent recent[SAVED];
 static wchar_t store_dir[MAX_PATH],current_file[MAX_PATH];
 static int remember=1;
+static char *content_text(Json *m) {
+    Json *c=get(m,"content");
+    if(cJSON_IsString(c))return _strdup(c->valuestring?c->valuestring:"");
+    Buffer b={0};
+    if(cJSON_IsArray(c)) {
+        Json *part;
+        cJSON_ArrayForEach(part,c) {
+            const char *type=str(get(part,"type"));
+            if(!strcmp(type,"text")) {
+                if(b.len&&!append(&b,"\n"))break;
+                if(!append(&b,str(get(part,"text"))))break;
+            } else if(!strcmp(type,"image_url")||!strcmp(type,"file")) {
+                if(b.len&&!append(&b," "))break;
+                if(!append(&b,"[图片]"))break;
+            }
+        }
+    }
+    return b.s?b.s:_strdup("");
+}
 static Json *pairs_only(Json *history) {
     Json *pairs=cJSON_CreateArray(),*m;
     cJSON_ArrayForEach(m,history){
-        if(!strcmp(str(get(m,"role")),"user")||(!strcmp(str(get(m,"role")),"assistant")&&!get(m,"tool_calls")))
-            message(pairs,str(get(m,"role")),str(get(m,"content")));
+        if(!strcmp(str(get(m,"role")),"user")||(!strcmp(str(get(m,"role")),"assistant")&&!get(m,"tool_calls"))) {
+            char *text=content_text(m);
+            message(pairs,str(get(m,"role")),text);
+            free(text);
+        }
     }
     return pairs;
+}
+static int compact_auto(void) {
+    if(task.ctx_tokens<850000)return 0;
+    Json *a=pairs_only(task.history);
+    while(cJSON_GetArraySize(a)>12){cJSON_DeleteItemFromArray(a,0);cJSON_DeleteItemFromArray(a,0);}
+    drop(task.history);task.history=a;
+    task.ctx_tokens=0;current_file[0]=0;
+    return 1;
 }
 static int valid_history(Json *a){
     if(!cJSON_IsArray(a))return 0;
@@ -21,6 +51,23 @@ static int valid_history(Json *a){
         i++;
     }
     return i&&!(i%2);
+}
+static int history_has_tools(Json *history) {
+    Json *m;
+    cJSON_ArrayForEach(m,history){
+        if(!strcmp(str(get(m,"role")),"tool")||get(m,"tool_calls")||get(m,"server_tool_calls"))return 1;
+    }
+    return 0;
+}
+static int history_has_images(Json *history) {
+    Json *m,*part;
+    cJSON_ArrayForEach(m,history){
+        Json *content=get(m,"content");
+        if(!cJSON_IsArray(content))continue;
+        cJSON_ArrayForEach(part,content)
+            if(!strcmp(str(get(part,"type")),"image_url"))return 1;
+    }
+    return 0;
 }
 static Json *recall_file(const wchar_t *file){
     DWORD n;
@@ -34,6 +81,36 @@ static Json *recall_file(const wchar_t *file){
     free(data);
     if(!valid_history(j)){drop(j);return NULL;}
     return j;
+}
+static int save_secret(const char *key) {
+    if(!*store_dir||!key||!*key||strlen(key)>512)return 0;
+    DATA_BLOB in={(DWORD)strlen(key)+1,(BYTE*)key},out={0};
+    if(!CryptProtectData(&in,L"dsh-winxp-key",NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out))return 0;
+    wchar_t path[MAX_PATH],tmp[MAX_PATH];
+    wsprintfW(path,L"%s\\apikey.bin",store_dir);wsprintfW(tmp,L"%s.tmp",path);
+    HANDLE h=CreateFileW(tmp,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,0,NULL);
+    int ok=0;
+    if(h!=INVALID_HANDLE_VALUE){
+        DWORD n=0;ok=WriteFile(h,out.pbData,out.cbData,&n,NULL)&&n==out.cbData;
+        CloseHandle(h);
+        if(ok)ok=MoveFileExW(tmp,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
+        if(!ok)DeleteFileW(tmp);
+    }
+    LocalFree(out.pbData);
+    return ok;
+}
+static char *load_secret(void) {
+    if(!*store_dir)return NULL;
+    wchar_t path[MAX_PATH];wsprintfW(path,L"%s\\apikey.bin",store_dir);
+    DWORD n=0;char *data=readfile(path,4096,&n);
+    if(!data||!n){free(data);return NULL;}
+    DATA_BLOB in={n,(BYTE*)data},out={0};char *key=NULL;
+    if(CryptUnprotectData(&in,NULL,NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out)){
+        if(out.cbData&&((char*)out.pbData)[out.cbData-1]==0)key=_strdup((char*)out.pbData);
+        LocalFree(out.pbData);
+    }
+    free(data);
+    return key;
 }
 static void recent_files(void){
     memset(recent,0,sizeof recent);
@@ -66,6 +143,8 @@ static void recent_files(void){
 static int persist_chat(void){
     if(!remember||!*store_dir||!task.history->child)return 0;
     Json *a=pairs_only(task.history);
+    if(goal)add(item(a,0),"goal",goal);
+    if(todo)add(item(a,0),"todo",todo);
     char *s=cJSON_PrintUnformatted(a);drop(a);
     if(!s)return 0;
     DATA_BLOB in={(DWORD)strlen(s)+1,(BYTE*)s},out={0};
@@ -88,4 +167,23 @@ static int persist_chat(void){
         LocalFree(out.pbData);
     }
     free(s);return ok;
+}
+
+static char *history_query(const char *q){
+    if(!*q||strlen(q)>200)return _strdup("Provide a short nonempty query.");
+    if(permission!=FULL_ACCESS&&!confirm(L"允许搜索最近 8 个本地会话，并将匹配的问答片段发给模型？"))return _strdup("Denied by user.");
+    Buffer b={0};
+    for(int i=0;i<SAVED&&recent[i].path[0]&&!cancelled;i++){
+        Json *a=recall_file(recent[i].path),*m;
+        cJSON_ArrayForEach(m,a){
+            const char *hit=strstr(str(get(m,"content")),q);
+            if(!hit||b.len>=12000)continue;
+            char label[40];wsprintfA(label,"Session %d ",i+1);
+            append(&b,label);append(&b,str(get(m,"role")));append(&b,"  ");
+            int len=min(600,(int)strlen(hit));while(len&&(hit[len]&0xc0)==0x80)len--;
+            char part[601]={0};memcpy(part,hit,len);append(&b,part);append(&b,"\n");
+        }
+        drop(a);
+    }
+    return b.s?b.s:_strdup("No recent matches.");
 }

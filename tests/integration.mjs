@@ -10,7 +10,7 @@ process.chdir('build')
 const tmp=mkdtempSync('file-test-')
 mkdirSync(tmp+'/skills/summary',{recursive:true})
 copyFileSync('../skills/summary/SKILL.md',tmp+'/skills/summary/SKILL.md')
-execFileSync(resolve('test.exe'),['--files'],{cwd:tmp,stdio:'inherit'})
+execFileSync(resolve('test.exe'),['--files'],{cwd:tmp,stdio:'inherit',env:{...process.env,DSH_TEST_MCP:resolve('../tests/mcp-mock.mjs')}})
 if(!existsSync('pair/bridge.der')) execFileSync(process.execPath,['../bridge/pair.mjs','localhost'])
 copyFileSync('pair/bridge.der','bridge.der')
 async function client(mode) {
@@ -20,35 +20,113 @@ async function client(mode) {
   p.stdout.on('data',d=>{out+=d;process.stdout.write(d)})
   const [code]=await once(p,'exit')
   assert.equal(code,0)
+  if(mode==='agent'){
+    assert.match(out,/https:\/\/example\.com\//)
+    assert.doesNotMatch(out,/onetwo|initial|opaque/)
+  }
+  if(mode==='errors'){
+    assert.match(out,/PASS error responses/)
+    assert.doesNotMatch(out,/SECRET123|offline-test|pass@/)
+    return
+  }
+  if(mode==='webfetch'){
+    assert.match(out,/Fetched body/)
+    return
+  }
   if(mode!=='badca') assert.match(out,/测试成功/)
 }
 let step=0
+function errorCase(model,req,res){
+  req.on('error',()=>{});res.on('error',()=>{})
+  if(model==='case-400-json'){
+    res.writeHead(400,{'content-type':'application/json'})
+    const b=JSON.stringify({error:{message:'bad field: tools',type:'invalid_request_error',param:'tools',code:'invalid_request',request_id:'req_abc123'}})
+    res.write(b.slice(0,50));res.write(b.slice(50));res.end();return
+  }
+  if(model==='case-401-json'){
+    const b=Buffer.from(JSON.stringify({error:{message:'invalid key',type:'authentication_error',code:'invalid_api_key'}}))
+    res.writeHead(401,{'content-type':'application/json','x-request-id':'hdr-401-xyz','content-length':String(b.length)})
+    res.end(b);return
+  }
+  if(model==='case-429-json'){
+    const b=Buffer.from(JSON.stringify({error:{message:'rate limited',type:'rate_limit_error',code:'rate_limit',request_id:'req_429'}}))
+    res.writeHead(429,{'content-type':'application/json','content-length':String(b.length)})
+    res.end(b);return
+  }
+  if(model==='case-400-badjson'){
+    const b=Buffer.from('{"error": broken')
+    res.writeHead(400,{'content-type':'application/json','content-length':String(b.length)})
+    res.end(b);return
+  }
+  if(model==='case-400-html'){
+    const b=Buffer.from('<!DOCTYPE html><html><body><h1>400 Bad Request</h1></body></html>')
+    res.writeHead(400,{'content-type':'text/html','content-length':String(b.length)})
+    res.end(b);return
+  }
+  if(model==='case-400-huge'){
+    const b=Buffer.from('begin '+'x'.repeat(200000))
+    res.writeHead(400,{'content-type':'text/plain','content-length':String(b.length)})
+    res.end(b);return
+  }
+  if(model==='case-400-redact'){
+    const b=Buffer.from(JSON.stringify({error:{type:'auth_error',code:'echo',message:'Authorization: Bearer sk-live-SECRET1234567890 proxy=https://user:pass@example.com key=offline-test'}}))
+    res.writeHead(400,{'content-type':'application/json','content-length':String(b.length)})
+    res.end(b);return
+  }
+  if(model==='case-400-disconnect'){
+    res.socket.end('HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n')
+    return
+  }
+  res.writeHead(500,{'content-type':'text/plain'});res.end('unknown error case')
+}
 const tls=https({cert:readFileSync('pair/server.pem'),key:readFileSync('pair/server.key')},async(req,res)=>{
   let data=''
   req.setEncoding('utf8')
   for await(const d of req) data+=d
   const body=JSON.parse(data)
   assert.equal(req.headers.authorization,'Bearer offline-test')
+  if(req.url==='/v1/tools/fetch'){
+    assert.equal(body.url,'https://example.com/page')
+    res.writeHead(200,{'content-type':'application/json'})
+    res.end(JSON.stringify({title:'Example Domain',content:'Fetched body'}))
+    return
+  }
+  if(typeof body.model==='string'&&body.model.startsWith('case-')){errorCase(body.model,req,res);return}
   assert.equal(body.model,'deepseek-flash')
-  assert.ok(body.tools.some(t=>t.function.name==="edit_file"));assert.equal(body.messages.shift().role,"system")
+  assert.deepEqual(body.thinking,{type:'enabled'})
+  assert.equal(body.reasoning_effort,'max')
+  assert.ok(body.tools.some(t=>t.type==='deepseek_web_search'))
+  assert.ok(body.tools.some(t=>t.type==='deepseek_read_url'))
+  assert.ok(body.tools.some(t=>t.function?.name==='search_files'))
+  assert.ok(!body.tools.some(t=>['search','open_page','find_in_page'].includes(t.function?.name)))
+  assert.ok(body.tools.some(t=>t.function?.name==="edit_file"));assert.equal(body.messages.shift().role,"system")
   assert.equal(body.messages[0].content,'你好 XP')
   res.writeHead(200,{'content-type':'text/event-stream'})
   const send=delta=>res.write('data: '+JSON.stringify({choices:[{delta}]})+'\r\n\r\n')
   if(++step===1){
+    send({reasoning_content:'initial'})
+    res.write('data: '+JSON.stringify({choices:[{delta:{},server_tool_event:{type:'step_reasoning_done',step:0}}]})+'\n\n')
+    send({reasoning_content:'one'})
+    send({reasoning_content:'two'})
+    send({server_tool_calls:[{index:0,reasoning_content:'initial',calls:[{type:'deepseek_read_url',signature:'opaque',status:'completed'}]}]})
     send({tool_calls:[{index:0,id:'id1',function:{name:'read_file',arguments:'{"na'}}]})
     send({tool_calls:[{index:0,function:{arguments:'me":"test.txt"}'}}]})
   } else {
+    assert.equal(body.messages[1].server_tool_calls[0].calls[0].signature,'opaque')
+    assert.equal(body.messages[1].reasoning_content,'onetwo')
     assert.equal(body.messages[1].tool_calls[0].function.arguments,'{"name":"test.txt"}')
     assert.equal(body.messages[2].content,'Denied by user.')
     if(step===3) assert.equal(body.messages[4].content,'第二轮')
     send({content:'测试'})
-    send({content:'成功'})
+    send({content:'成功',annotations:[{type:'url_citation',url_citation:{url:'https://example.com/',title:'Source'}}]})
   }
   res.end('data: [DONE]\n\n')
 })
 tls.listen(3081,'127.0.0.1')
 await once(tls,'listening')
 try {
+  await client('errors')
+  await client('webfetch')
   await client('badca')
   await client('agent')
   assert.equal(step,3)

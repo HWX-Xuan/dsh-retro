@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <wchar.h>
 #include "cJSON.h"
@@ -47,8 +48,10 @@ static int savefile(const wchar_t *path,const char *s,DWORD mode) {
     return ok;
 }
 static void display(const char *s);
+static void display_reasoning(const char *s);
+static void end_reasoning(void);
 static int confirm(const wchar_t *text);
-#ifdef TEST
+#if defined(TEST) || defined(CLI)
 #define trace_update() ((void)0)
 #else
 static void trace_update(void);
@@ -68,17 +71,32 @@ static int append(Buffer *b,const char *s) {
     return 1;
 }
 typedef struct {Buffer id,name,args;} Call;
-typedef struct {Buffer line,text;Call calls[8];int count,failed;} Reply;
+typedef struct {
+    Buffer line,text,reason;
+    Json *server,*citations;
+    int tokens,prompt_tokens,completion_tokens,cache_hit;
+    Call calls[8];
+    int count,failed,reason_shown;
+    char err_type[40],err_code[48],err_param[48],err_msg[240],req_id[80];
+} Reply;
 static void release(Reply *r) {
     for(int i=0;i<8;i++) {
         free(r->calls[i].id.s);free(r->calls[i].name.s);free(r->calls[i].args.s);
     }
-    free(r->line.s);free(r->text.s);
+    drop(r->server);drop(r->citations);free(r->reason.s);free(r->line.s);free(r->text.s);
 }
+static void sanitize_text(const char *in,char *out,int cap,const char *secret);
+static void parse_error_json(Reply *r,Json *j,const char *secret);
+static void describe_error(const Reply *r,char *out,int cap);
+static const char *reply_secret;
 static int event(Json *j,Reply *r) {
     if(!j) return -1;
     if(get(j,"error")) {
-        display(str(get(get(j,"error"),"message")));
+        parse_error_json(r,j,reply_secret);
+        if(r->err_msg[0]) display(r->err_msg);
+        else if(r->err_code[0]) display(r->err_code);
+        else if(r->err_type[0]) display(r->err_type);
+        else display("Model returned an error.");
         r->failed=1;
         return -1;
     }
@@ -87,8 +105,45 @@ static int event(Json *j,Reply *r) {
     if(!strcmp(str(get(choice,"finish_reason")),"length")) {
         display("\n[达到输出上限]");r->failed=1;
     }
+    Json *usage=get(j,"usage"),*total=get(usage,"total_tokens");
+    if(cJSON_IsNumber(total))r->tokens=total->valueint;
+    Json *pt=get(usage,"prompt_tokens"),*ct=get(usage,"completion_tokens");
+    if(cJSON_IsNumber(pt))r->prompt_tokens=pt->valueint;
+    if(cJSON_IsNumber(ct))r->completion_tokens=ct->valueint;
+    Json *hit=get(usage,"prompt_cache_hit_tokens");
+    if(!hit)hit=get(get(usage,"prompt_tokens_details"),"cached_tokens");
+    if(cJSON_IsNumber(hit))r->cache_hit=hit->valueint;
+    Json *ev=get(choice,"server_tool_event");
+    const char *type=str(get(ev,"type"));
+    if(!strcmp(type,"step_reasoning_done")){
+#ifndef TEST
+        end_reasoning();
+#endif
+        r->reason.len=0;if(r->reason.s)*r->reason.s=0;r->reason_shown=0;
+    }
+    if(!strcmp(type,"call_started")){
+        display("\n  •  联网  ");display(str(get(get(get(ev,"call"),"action"),"type")));display("\n");
+    }
+    if(cJSON_IsArray(get(delta,"server_tool_calls"))){
+        drop(r->server);r->server=cJSON_Duplicate(get(delta,"server_tool_calls"),1);
+    }
+    if(cJSON_IsArray(get(delta,"annotations"))){
+        drop(r->citations);r->citations=cJSON_Duplicate(get(delta,"annotations"),1);
+    }
+    {
+        const char *reason=str(get(delta,"reasoning_content"));
+#ifndef TEST
+        if(*reason){if(!r->reason_shown){display("\n思考\n");r->reason_shown=1;}display_reasoning(reason);}
+#endif
+        if(!append(&r->reason,reason))return -1;
+    }
     const char *s=str(get(delta,"content"));
-    if(*s) {if(!append(&r->text,s)) return -1;display(s);}
+    if(*s) {
+#ifndef TEST
+        if(r->reason_shown){end_reasoning();r->reason_shown=0;}
+#endif
+        if(!append(&r->text,s)) return -1;display(s);
+    }
     Json *tool;
     cJSON_ArrayForEach(tool,get(delta,"tool_calls")) {
         Json *ix=get(tool,"index"),*fn=get(tool,"function");
@@ -118,18 +173,25 @@ static int event_byte(Reply *r,int b) {
     return code;
 }
 #include "net.h"
-#include "agent.h"
 #include "skills.h"
+#include "image.h"
+#include "agent.h"
 #ifdef TEST
 #include "../tests/runner.h"
+#elif defined(CLI)
+#include "cli.h"
 #else
 #include "window.h"
 #endif
 void start(void) {
     WSADATA wsa;
     InitializeCriticalSection(&socketLock);
+    api_configure();
     if(WSAStartup(MAKEWORD(2,2),&wsa)) ExitProcess(10);
     int rc=run();
+    terminal_shutdown();
+    mcp_shutdown();
+    close_job();
     WSACleanup();
     DeleteCriticalSection(&socketLock);
     ExitProcess(rc);

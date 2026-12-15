@@ -32,6 +32,7 @@ function file(name,data) {
   }
 }
 file('DSHXP   EXE',readFileSync('build/dsh-winxp.exe'))
+file('DSH     EXE',readFileSync('build/dsh.exe'))
 file('TEST    EXE',readFileSync('build/test.exe'))
 file('LICENSE TXT',['LICENSE','vendor/BearSSL-LICENSE.txt','vendor/cjson/LICENSE'].map(p=>readFileSync(p,'utf8')).join('\n\n'))
 file('SUMMARY MD ',readFileSync('skills/summary/SKILL.md'))

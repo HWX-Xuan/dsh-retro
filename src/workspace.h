@@ -1,7 +1,10 @@
-#include "command.h"
 #define MAX_TEXT (512*1024)
-enum {READ_ONLY, EDIT_FILES, WITH_SHELL};
+enum {READ_ONLY, EDIT_FILES, WITH_SHELL, AUTO_EDIT, FULL_ACCESS};
 static int permission=EDIT_FILES,read_granted;
+enum {STANDARD, BATCH, MINIMAL, CREATOR};
+static int preset;
+#include "command.h"
+#include "terminal.h"
 static wchar_t root[MAX_PATH]=L"workspace";
 static int safe_dir(const wchar_t *path) {
     DWORD f=GetFileAttributesW(path);
@@ -9,7 +12,7 @@ static int safe_dir(const wchar_t *path) {
 }
 static int valid_segment(const wchar_t *s) {
     int n=lstrlenW(s);
-    if(!n||n>128||s[0]==' '||s[n-1]==' '||s[n-1]=='.'||s[0]=='.') return 0;
+    if(!n||n>128||s[0]==' '||s[n-1]==' '||s[n-1]=='.'||(s[0]=='.'&&(permission!=FULL_ACCESS||!lstrcmpiW(s,L".dsh-backups")))) return 0;
     for(int i=0;i<n;i++) if(s[i]<32||wcschr(L"\\/:*?\"<>|~",s[i])||
         (s[i]>=0x202a&&s[i]<=0x202e)||(s[i]>=0x2066&&s[i]<=0x2069)) return 0;
     wchar_t base[130];lstrcpyW(base,s);
@@ -26,9 +29,11 @@ static int valid_segment(const wchar_t *s) {
 static int allowed(const wchar_t *s) {
     if(!valid_segment(s))return 0;
     const wchar_t *ext=wcsrchr(s,'.');
-    if(!ext)return 0;
+    if(permission==FULL_ACCESS)return 1;
+    if(!ext)return !lstrcmpiW(s,L"Makefile")||!lstrcmpiW(s,L"LICENSE")||!lstrcmpiW(s,L"README");
     const wchar_t *types[]={L".md",L".txt",L".csv",L".json",L".xml",L".yml",L".yaml",L".ini",L".log",L".rst",L".tsv",
-      L".c",L".cpp",L".h",L".hpp",L".cs",L".go",L".rs",L".py",L".js",L".ts",L".java",L".lua",L".sql",L".html",L".css",L".svg",L".toml",L".tex",NULL};
+      L".png",L".jpg",L".jpeg",L".gif",L".webp",
+      L".c",L".cpp",L".h",L".hpp",L".cs",L".go",L".rs",L".py",L".js",L".ts",L".java",L".lua",L".sql",L".html",L".css",L".svg",L".toml",L".tex",L".tsx",L".jsx",L".vue",L".kt",L".rb",L".rs",L".php",L".pas",L".asm",L".cfg",L".rc",L".srt",L".diff",L".patch",L".cmake",NULL};
     for(int i=0;types[i];i++) if(!lstrcmpiW(types[i],ext))return 1;
     return 0;
 }
@@ -37,9 +42,15 @@ static int path_for(const char *rel,wchar_t *dest,int dir) {
     lstrcpyW(dest,root);
     if(!*rel||!strcmp(rel,"."))return dir;
     wchar_t *s=wide(rel);
-    if(!s||lstrlenW(s)+lstrlenW(root)>234){free(s);return 0;}
+    if(!s||lstrlenW(s)>234){free(s);return 0;}
     for(wchar_t *p=s;*p;p++) if(*p=='/')*p='\\';
     wchar_t *part=s;
+    if(permission==FULL_ACCESS&&s[0]&&s[1]==':'&&s[2]=='\\'&&
+       ((s[0]>='A'&&s[0]<='Z')||(s[0]>='a'&&s[0]<='z'))){
+        part=s+3;dest[0]=s[0];dest[1]=':';dest[2]=0;
+        if(!*part){lstrcatW(dest,L"\\");free(s);return dir;}
+    }
+    if(lstrlenW(dest)+lstrlenW(part)>234){free(s);return 0;}
     for(;;) {
         wchar_t *next=wcschr(part,'\\');
         if(next)*next=0;
@@ -110,6 +121,53 @@ static void explore(const wchar_t *dir,const char *prefix,const char *query,Buff
     }while(FindNextFileW(h,&fd));
     FindClose(h);
 }
+static int glob_char(char a,char b) {
+    if(a=='\\')a='/';
+    if(b=='\\')b='/';
+    if(a>='A'&&a<='Z')a+=32;
+    if(b>='A'&&b<='Z')b+=32;
+    return a==b;
+}
+static int glob_match(const char *p,const char *s) {
+    if(!*p)return !*s;
+    if(*p=='*') {
+        while(*p=='*')p++;
+        if(!*p)return 1;
+        for(;;s++) {
+            if(glob_match(p,s))return 1;
+            if(!*s)break;
+        }
+        return 0;
+    }
+    if(!*s)return 0;
+    if(*p!='?'&&!glob_char(*p,*s))return 0;
+    return glob_match(p+1,s+1);
+}
+static void glob_explore(const wchar_t *dir,const char *prefix,const char *pattern,Buffer *out,int depth,int *budget) {
+    if(depth>8||lstrlenW(dir)>234||cancelled)return;
+    wchar_t pat[MAX_PATH];wsprintfW(pat,L"%s\\*",dir);
+    WIN32_FIND_DATAW fd;
+    HANDLE h=FindFirstFileW(pat,&fd);
+    if(h==INVALID_HANDLE_VALUE)return;
+    do {
+        if(--*budget<0||cancelled||out->len>24000)break;
+        if((fd.dwFileAttributes&(FILE_ATTRIBUTE_SYSTEM|FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_REPARSE_POINT))||
+            !valid_segment(fd.cFileName)||lstrlenW(dir)+lstrlenW(fd.cFileName)>234)continue;
+        wchar_t full[MAX_PATH];wsprintfW(full,L"%s\\%s",dir,fd.cFileName);
+        char *file=utf(fd.cFileName);
+        Buffer name={0};append(&name,prefix);append(&name,file);free(file);
+        int folder=!!(fd.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY);
+        if(folder)append(&name,"/");
+        if(glob_match(pattern,name.s)) {
+            char size[80]="";
+            if(!folder)wsprintfA(size,"  %lu B",fd.nFileSizeLow);
+            append(out,name.s);append(out,size);append(out,"\n");
+        }
+        if(folder)glob_explore(full,name.s,pattern,out,depth+1,budget);
+        free(name.s);
+    }while(FindNextFileW(h,&fd));
+    FindClose(h);
+}
 static char *read_page(const wchar_t *path,Json *args) {
     int edit;char *s=load_text(path,&edit);
     if(!s)return _strdup("Not a readable text file (512 KiB maximum).");
@@ -151,7 +209,7 @@ static char *change(const wchar_t *path,const char *op,Json *args) {
         path,edit?L"原文\n":L"",edit?oldw:L"",edit?L"\n\n替换为\n":L"",neww);
     free(neww);free(oldw);
     char *reply=NULL;
-    if(cancelled||!confirm(question)||cancelled)reply=_strdup("Denied by user.");
+    if(cancelled||((permission<AUTO_EDIT||(permission==AUTO_EDIT&&removeFile))&&!confirm(question))||cancelled)reply=_strdup("Denied by user.");
     else if(mkdir) reply=_strdup(CreateDirectoryW(path,NULL)?"Directory created.":"Cannot create directory.");
     else if(!removeFile&&!edit)reply=_strdup(savefile(path,text,CREATE_NEW)?"Created.":"Cannot create. Existing files are never replaced.");
     else {

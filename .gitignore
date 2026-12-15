@@ -2,7 +2,11 @@
 /dist/
 /pair/
 /workspace/
-/bridge.der
+*.der
+*.cer
+*.crt
+*.pfx
+*.p12
 *.key
 *.pem
 *.flp
