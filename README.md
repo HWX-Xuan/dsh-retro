@@ -1,10 +1,12 @@
 # dsh-winxp
 
-[下载 0.2.0 预览版](https://github.com/HWX-Xuan/dsh-winxp/releases/tag/v0.2.0-preview) · [验证记录](docs/TESTING.md) · [MIT 许可](LICENSE)
+[下载 0.3.0 预览版](https://github.com/HWX-Xuan/dsh-winxp/releases/tag/v0.3.0-preview) · [验证记录](docs/TESTING.md) · [MIT 许可](LICENSE)
 
 面向 Windows XP 和 Windows 2000 的非官方原生 Win32 智能体。**任务循环和工具在旧电脑本机运行，模型推理由 DeepSeek API 提供。** 使用本机模式无须另一台电脑。也可以连接现代主机上的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)。
 
-0.2.0-preview 已在中文 XP 和 Windows 2000 虚拟机中启动，使用模拟模型完成了本地五步任务。0.3.0-preview 在此基础上继续加入了服务端联网、思考模式、图片输入、token/上下文显示、后台作业和更多本机工具；当前不含原版 Electron 桌面和本地 Cordis 运行时。
+0.2.0-preview 已在中文 XP 和 Windows 2000 虚拟机中启动，使用模拟模型完成了本地五步任务。0.3.0-preview 在此基础上继续加入了服务端联网、思考模式与按轮次独立折叠、Markdown 富文本渲染、图片输入、token/上下文显示、后台作业、持久终端、MCP、API Key 本地加密保存和更多本机工具；当前不含原版 Electron 桌面和本地 Cordis 运行时。
+
+0.3.0-preview Release 已附带 `dsh-winxp.exe`、`xp-fix.zip`、`test.exe` 和 `README-XP.txt`，可直接下载。
 
 ![新版桌面](docs/client.png)
 
