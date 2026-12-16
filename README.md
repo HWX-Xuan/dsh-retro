@@ -58,6 +58,8 @@
 
 `fields` 沿用内置工具的字段语法（逗号分隔，`?` 表示可选）。调用时参数会以环境变量 `DSH_ARG_<字段>` 传入，另有 `DSH_PLUGIN_ARGS`（完整 JSON）和 `DSH_PLUGIN_NAME`；命令在选定的工作区目录运行，标准输出作为工具结果返回模型。插件属于命令级能力：需要「允许命令」及以上权限，每次调用仍会显示命令并确认（完全访问模式除外）。插件是本地扩展，不是原版 Cordis/JavaScript 插件加载器。
 
+官方 DeepSeek Harness 的 TypeScript/Cordis 插件不能在本地单文件模式下直接安装或即插即用，它们需要现代 Node/Electron 宿主和官方插件加载器。需要使用这些插件时，请使用上面的「Harness 主机模式」连接已经安装好插件的官方 DSH 主机；本地 `plugins` 目录只用于上面的命令级扩展。
+
 「允许命令」及以上权限还开放一个持久终端：模型可用 `terminal_start`、`terminal_send`、`terminal_read`、`terminal_stop` 维护同一个 `cmd.exe` 会话，环境变量、目录等状态跨命令保留。每条输入都会显示并确认（完全访问模式除外），单次读取保留最近约 64 KB 输出。
 
 实验性 stdio MCP 客户端：在程序旁的 `mcp` 目录放置清单，例如 `{"name":"mock","command":"node","args":["server.js"]}`，允许命令后启动并加入服务器提供的工具。工具名为 `mcp_<服务器>_<工具>`；调用前确认（完全访问除外），结果文本返回模型。服务器需说换行分隔 JSON-RPC（MCP stdio 规范），服务器进程随程序退出。当前不处理采样/进度通知和 MCP 图片内容；Windows XP 上需要自备可运行的 MCP 服务器程序（例如原生 exe/bat），不能运行 Node 服务器。
