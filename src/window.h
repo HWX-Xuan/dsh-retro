@@ -311,7 +311,7 @@ static LRESULT CALLBACK wndproc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
                 long cp=el->chrg.cpMin;
                 for(int i=0;i<think_header_count&&i<MAX_THINK;i++){
                     if(cp>=(long)think_header_pos[i]&&cp<(long)think_header_end[i]){
-                        think_auto[i]=0;think_expanded[i]^=1;refresh();markdown_render_ex(1);break;
+                        think_expanded[i]^=1;refresh();markdown_render_ex(1);break;
                     }
                 }
                 return 0;
