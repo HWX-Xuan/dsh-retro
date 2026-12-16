@@ -184,7 +184,7 @@ static int run(void) {
     if(strstr(cmd,"--request")) {
         Task t={0};t.tools=1;t.online=1;t.effort=0;
         Json *body=cJSON_CreateObject();direct_options(body,&t);
-        Json *msgs=cJSON_CreateArray();message(msgs,"system","You are dsh-winxp.");message(msgs,"user","?");
+ Json *msgs=cJSON_CreateArray();message(msgs,"system","You are dsh-retro.");message(msgs,"user","?");
         put(body,"messages",msgs);
         char *s=cJSON_PrintUnformatted(body);display(s);display("\n");
         free(s);drop(body);return 0;

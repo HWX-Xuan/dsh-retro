@@ -34,6 +34,9 @@ static int busy,frame,bridgeMode,page,rich,thinking_depth;
 static unsigned char think_expanded[MAX_THINK];
 static size_t think_header_pos[MAX_THINK],think_header_end[MAX_THINK];
 static int think_header_count,think_next_id;
+#define THINK_LIVE_LIMIT 2000
+static int think_live_hidden;
+static size_t think_live_len;
 static int think_any_open(void){for(int i=0;i<MAX_THINK;i++)if(think_expanded[i])return 1;return 0;}
 static int think_all_open(void){if(!think_header_count)return 0;for(int i=0;i<think_header_count&&i<MAX_THINK;i++)if(!think_expanded[i])return 0;return 1;}
 static const COLORREF ink=RGB(237,238,242),accent=RGB(139,182,255),bg=RGB(21,21,24),
@@ -61,7 +64,7 @@ static void canvas(HDC dc,RECT r) {
     POINT fin[]={{39,y},{43,y-11},{47,y-6},{53,y-8},{49,y+2},{39,y+6}};
     Polygon(dc,fin,6);Ellipse(dc,14,y-10,44,y+11);
     SelectObject(dc,rail);Ellipse(dc,20,y-3,24,y+1);Ellipse(dc,16,y+4,31,y+6);
-    label(dc,60,17,bold,ink,L"dsh-winxp");
+ label(dc,60,17,bold,ink,L"dsh-retro");
     label(dc,16,210,small,hint,L"最近会话");
     label(dc,16,h-35,small,accent,bridgeMode?L"ACP   /   主机":L"本机   /   Win32");
     label(dc,x,17,bold,ink,bridgeMode?L"Harness 主机":selection()<2?L"DeepSeek 对话":L"本地智能体");
@@ -225,6 +228,7 @@ static void source_reset(void){
     free(rich_source);rich_source=NULL;rich_size=rich_cap=0;thinking_depth=0;
     memset(think_expanded,0,sizeof think_expanded);
     think_header_count=0;think_next_id=0;
+    think_live_hidden=0;think_live_len=0;
 }
 static void source_append(const wchar_t *s,size_t n){
     if(rich_size+n+1>rich_cap){
@@ -285,15 +289,25 @@ static void display_reasoning(const char *s) {
     if(!thinking_depth){
         wchar_t mark[2]={0xE000,(wchar_t)(0xE100+(think_next_id++%MAX_THINK))};
         source_append(mark,2);thinking_depth=1;
+        think_live_hidden=0;think_live_len=0;
     }
     source_append(text,j);
-    ui_insert_text(w,text,j);
+    if(!think_live_hidden){
+        ui_insert_text(w,text,j);
+        think_live_len+=(size_t)n;
+        if(think_live_len>=THINK_LIVE_LIMIT){
+            think_live_hidden=1;
+            const wchar_t *note=L"\r\n[思考内容较长，已自动折叠；服务器仍在继续思考…]\r\n";
+            ui_insert_text(note,note,lstrlenW(note));
+        }
+    }
     free(text);free(w);
 }
 static void end_reasoning(void) {
     if(thinking_depth){
         wchar_t mark[3]={'\n',0xE001,'\n'};
         source_append(mark,3);thinking_depth=0;
+        think_live_hidden=0;think_live_len=0;
     }
 }
 static int confirm(const wchar_t *s){return SendMessageW(win,ASK,0,(LPARAM)s)==IDYES;}

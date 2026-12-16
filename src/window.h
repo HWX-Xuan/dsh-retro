@@ -42,7 +42,7 @@ static void newchat(void) {
 }
 static int may_reset(void) {
     if(!task.history->child&&!task.session[0]&&!GetWindowTextLengthW(ui[PROMPT])&&!task.image_count) return 1;
-    return MessageBoxW(win,L"要离开当前会话吗？未保存的本地内容会丢失。",L"dsh-winxp",MB_YESNO|MB_DEFBUTTON2)==IDYES;
+ return MessageBoxW(win,L"要离开当前会话吗？未保存的本地内容会丢失。",L"dsh-retro",MB_YESNO|MB_DEFBUTTON2)==IDYES;
 }
 #include "actions.h"
 static void history_file(int save) {
@@ -194,7 +194,7 @@ static LRESULT CALLBACK wndproc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
     case WM_TIMER:{
         if(!busy&&delayed&&(LONG)(GetTickCount()-reminder_at)>=0){
             delayed=0;wchar_t *s=wide(reminder);
-            MessageBoxW(win,s,L"dsh-winxp  /  定时提醒",MB_OK|MB_ICONINFORMATION);free(s);
+ MessageBoxW(win,s,L"dsh-retro  /  定时提醒",MB_OK|MB_ICONINFORMATION);free(s);
         }
         RECT r={0,0,57,55};frame=(frame+1)%10;InvalidateRect(h,&r,FALSE);return 0;
     }
@@ -259,7 +259,7 @@ static LRESULT CALLBACK wndproc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         state(info);return 0;
     }
     case OUTPUT:append_text((const wchar_t*)lp);return 0;
-    case ASK:return MessageBoxW(h,(const wchar_t*)lp,L"dsh-winxp  /  确认操作",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2);
+ case ASK:return MessageBoxW(h,(const wchar_t*)lp,L"dsh-retro  /  确认操作",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2);
     case FINISH:finish((int)wp);return 0;
     case WM_CLOSE:if(busy){stop_request();state(L"正在停止，请稍后关闭。");return 0;}DestroyWindow(h);return 0;
     case WM_DESTROY:PostQuitMessage(0);return 0;
@@ -277,10 +277,10 @@ static int run(void) {
     CoInitialize(NULL);
     WNDCLASSW wc={0};
     wc.style=CS_HREDRAW|CS_VREDRAW;wc.lpfnWndProc=wndproc;wc.hInstance=GetModuleHandleW(NULL);
-    wc.hCursor=LoadCursorW(NULL,IDC_ARROW);wc.hIcon=LoadIconW(NULL,IDI_APPLICATION);wc.lpszClassName=L"DshWinXP";
+ wc.hCursor=LoadCursorW(NULL,IDC_ARROW);wc.hIcon=LoadIconW(NULL,IDI_APPLICATION);wc.lpszClassName=L"DshWinXP";
     if(!RegisterClassW(&wc)) return 3;
     int width=GetSystemMetrics(SM_CXSCREEN),height=GetSystemMetrics(SM_CYSCREEN);
-    HWND h=CreateWindowW(wc.lpszClassName,L"dsh-winxp  /  0.3.0-preview",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
+ HWND h=CreateWindowW(wc.lpszClassName,L"dsh-retro  /  0.3.0-preview",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
         CW_USEDEFAULT,CW_USEDEFAULT,min(1080,width-8),min(750,height-44),NULL,NULL,wc.hInstance,NULL);
     if(!h) return 4;
     STARTUPINFOW si={0};

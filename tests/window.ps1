@@ -36,7 +36,7 @@ $p=Start-Process -FilePath .\dsh-winxp.exe -PassThru -WindowStyle Hidden
 $hwnd=[IntPtr]::Zero
 try {
     for($i=0;$i -lt 70;$i++){
-        $hwnd=[NativeXP]::FindWindowEx(0,$hwnd,'DshWinXP','dsh-winxp  /  0.3.0-preview')
+ $hwnd=[NativeXP]::FindWindowEx(0,$hwnd,'DshWinXP','dsh-retro  /  0.3.0-preview')
         if($hwnd -ne 0){
             $owner=0
             [void][NativeXP]::GetWindowThreadProcessId($hwnd,[ref]$owner)

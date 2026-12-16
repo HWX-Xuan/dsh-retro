@@ -74,10 +74,7 @@ static int process_tools(Reply *r,Json *m,Json *history) {
 static void direct_options(Json *body,Task *t){
     add(body,"model",t->pro?api_model_pro:api_model);
     add(cJSON_AddObjectToObject(body,"thinking"),"type",t->effort?"enabled":"disabled");
-    if(t->effort){
-        add(body,"reasoning_effort",efforts[t->effort]);
-        cJSON_AddNumberToObject(body,"max_tokens",16384);
-    }
+    if(t->effort)add(body,"reasoning_effort",efforts[t->effort]);
     cJSON_AddBoolToObject(cJSON_AddObjectToObject(body,"stream_options"),"include_usage",1);
     if(!t->tools&&(!t->online||t->pro))return;
     Json *tools=t->tools?toolbox():cJSON_CreateArray();
