@@ -61,7 +61,7 @@ static Json *toolbox(void) {
     if(preset==BATCH)define_tool(t,"run_batch","Run up to 12 sequential file or command tools. Each object holds op and its normal fields. No rollback.","operations");
     if(preset==CREATOR)define_tool(t,"inspect_tools","Inspect installed native tool schemas to design skills.","");
     define_tool(t,"plan","Set a short numbered plan for multi-step work. Update progress as you go.","text");
-    define_tool(t,"fetch_url","Fetch a public HTTPS text document without API credentials. No redirects.","url");
+    define_tool(t,"fetch_url","Fetch a public HTTPS text document. No redirects.","url");
     define_tool(t,"deepseek_web_fetch","Fetch one web page as Markdown through DeepSeek Fetch API. Costs money per successful request; asks for confirmation.","url");
     define_tool(t,"system_info","Local Windows version, CPU count, memory and date.","");
     define_tool(t,"list_processes","List running processes and PIDs on this PC.","");

@@ -100,7 +100,10 @@ static void paint_button(DRAWITEMSTRUCT *d) {
     DrawTextW(dc,text,-1,&r,DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS|(left?DT_LEFT:DT_CENTER));
     if(d->itemState&ODS_FOCUS){InflateRect(&r,-3,-3);DrawFocusRect(dc,&r);}
 }
-static void place(int id,int x,int y,int w,int h){MoveWindow(ui[id],x,y,w,h,TRUE);}
+static void place(int id,int x,int y,int w,int h){
+    RECT r;GetWindowRect(ui[id],&r);MapWindowPoints(NULL,win,(POINT*)&r,2);
+    if(r.left!=x||r.top!=y||r.right-r.left!=w||r.bottom-r.top!=h)MoveWindow(ui[id],x,y,w,h,TRUE);
+}
 static void visible(int id,int show){ShowWindow(ui[id],show?SW_SHOWNA:SW_HIDE);}
 static void layout(int w,int h) {
     int s=sidebar(w),x=s+22;
