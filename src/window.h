@@ -212,6 +212,7 @@ static void submit(void) {
     if(!bridgeMode&&*task.prompt&&!expand_skill(&task.prompt)) {
         free(task.prompt);task.prompt=NULL;return;
     }
+    SetWindowTextW(ui[PROMPT],L"");
     task.bridge=bridgeMode;task.tools=selection()>=2&&!bridgeMode;task.pro=selection()%2;
     GetWindowTextA(ui[KEY],task.key,sizeof task.key);
     if(!bridgeMode&&task.key[0])save_secret(task.key);
@@ -267,7 +268,7 @@ static void finish(int code) {
         wchar_t *detail=wide(task.error);
         append_text(detail);append_text(L"\n");free(detail);
     }
-    state(L"已保留输入内容。重试前请确认工具是否已执行。");
+    state(L"请求失败，请修改后重试；重试前请确认工具是否已执行。");
     markdown_render();
     queue_next();
 }
