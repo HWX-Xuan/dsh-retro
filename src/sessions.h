@@ -35,6 +35,20 @@ static Json *pairs_only(Json *history) {
     }
     return pairs;
 }
+static Json *saved_pairs(Json *history) {
+    Json *pairs=cJSON_CreateArray(),*m;
+    cJSON_ArrayForEach(m,history){
+        const char *role=str(get(m,"role"));
+        if(!strcmp(role,"user")||(!strcmp(role,"assistant")&&!get(m,"tool_calls"))) {
+            char *text=content_text(m);
+            Json *out=message(pairs,role,text);
+            free(text);
+            const char *reason=str(get(m,"reasoning_content"));
+            if(!strcmp(role,"assistant")&&*reason)add(out,"reasoning_content",reason);
+        }
+    }
+    return pairs;
+}
 static int compact_auto(void) {
     if(task.ctx_tokens<850000)return 0;
     Json *a=pairs_only(task.history);
@@ -142,9 +156,18 @@ static void recent_files(void){
 }
 static int persist_chat(void){
     if(!remember||!*store_dir||!task.history->child)return 0;
-    Json *a=pairs_only(task.history);
-    if(goal)add(item(a,0),"goal",goal);
-    if(todo)add(item(a,0),"todo",todo);
+    Json *a=saved_pairs(task.history),*first=item(a,0);
+    if(first){
+        if(goal)add(first,"goal",goal);
+        if(todo)add(first,"todo",todo);
+        cJSON_AddNumberToObject(first,"ctx_tokens",task.ctx_tokens);
+        cJSON_AddNumberToObject(first,"total_tokens",task.total_tokens);
+        cJSON_AddNumberToObject(first,"prompt_total",task.prompt_total);
+        cJSON_AddNumberToObject(first,"completion_total",task.completion_total);
+        cJSON_AddNumberToObject(first,"cache_hit",task.cache_hit);
+        cJSON_AddNumberToObject(first,"tokens",task.tokens);
+        cJSON_AddNumberToObject(first,"rounds",task.rounds);
+    }
     char *s=cJSON_PrintUnformatted(a);drop(a);
     if(!s)return 0;
     DATA_BLOB in={(DWORD)strlen(s)+1,(BYTE*)s},out={0};

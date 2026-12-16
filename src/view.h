@@ -21,6 +21,10 @@ enum { MODE=101, KEY, HOST, NEWCHAT, SAVE, LOAD, LOG, PROMPT, SEND, STOP, STATE,
 #ifndef ENM_LINK
 #define ENM_LINK 0x04000000
 #endif
+#ifndef EM_GETSCROLLPOS
+#define EM_GETSCROLLPOS (WM_USER+221)
+#define EM_SETSCROLLPOS (WM_USER+222)
+#endif
 static wchar_t *live_trace;
 static HWND win,ui[LAST];
 static HFONT normal,title,small,bold;
@@ -336,8 +340,10 @@ static void md_inline(const wchar_t *s,size_t n,DWORD base,COLORREF color) {
     }
     md_insert(s+start,n-start,base,color,NULL);
 }
-static void markdown_render(void) {
+static void markdown_render_ex(int preserve) {
     if(!rich||!rich_source)return;
+    POINT scroll={0};int havescroll=0;
+    if(preserve)havescroll=(int)SendMessageW(ui[LOG],EM_GETSCROLLPOS,0,(LPARAM)&scroll);
     wchar_t *filtered=calloc(rich_size*2+2,sizeof *filtered);
     if(!filtered)return;
     size_t k=0;int skip=0;
@@ -388,6 +394,18 @@ static void markdown_render(void) {
             code=!code;if(nl)md_insert(L"\n",1,0,ink,NULL);continue;
         }
         if(code){md_insert(line,len,0,ink,L"Courier New");if(nl)md_insert(L"\n",1,0,ink,L"Courier New");continue;}
+        if(len==2&&!wcsncmp(line,L"你",2)){
+            for(int i=0;i<30;i++)md_insert(L"\u2500",1,0,hint,NULL);
+            if(nl)md_insert(L"\n",1,0,ink,NULL);
+            md_insert(line,len,CFE_BOLD,accent,NULL);
+            if(nl)md_insert(L"\n",1,0,ink,NULL);
+            continue;
+        }
+        if((len==7&&!wcsncmp(line,L"Harness",7))||(len==8&&!wcsncmp(line,L"DeepSeek",8))){
+            md_insert(line,len,CFE_BOLD,accent,NULL);
+            if(nl)md_insert(L"\n",1,0,ink,NULL);
+            continue;
+        }
         size_t lead=0;while(lead<len&&(line[lead]==' '||line[lead]=='\t'))lead++;
         if(len==2&&!wcsncmp(line,L"思考",2)){
             int id=think_header_count;
@@ -462,6 +480,8 @@ static void markdown_render(void) {
         }else md_inline(line,len,0,ink);
         if(nl)md_insert(L"\n",1,0,ink,NULL);
     }
-    SendMessageW(ui[LOG],EM_SCROLLCARET,0,0);
+    if(preserve&&havescroll)SendMessageW(ui[LOG],EM_SETSCROLLPOS,0,(LPARAM)&scroll);
+    else SendMessageW(ui[LOG],EM_SCROLLCARET,0,0);
     free(filtered);
 }
+static void markdown_render(void){markdown_render_ex(0);}

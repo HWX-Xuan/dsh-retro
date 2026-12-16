@@ -103,7 +103,7 @@ static int event(Json *j,Reply *r) {
     if(get(j,"notice")) { display("\n  •  ");display(str(get(j,"notice")));display("\n");return 0; }
     Json *choice=item(get(j,"choices"),0),*delta=get(choice,"delta");
     if(!strcmp(str(get(choice,"finish_reason")),"length")) {
-        display("\n[达到输出上限]");r->failed=1;
+        display("\n\n[回复达到长度上限，已停止。可发送“继续”让我接着写。]");
     }
     Json *usage=get(j,"usage"),*total=get(usage,"total_tokens");
     if(cJSON_IsNumber(total))r->tokens=total->valueint;

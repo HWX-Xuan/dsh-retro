@@ -29,15 +29,26 @@ static void show_page(int i) {
     refresh();
 }
 static void restore(Json *a) {
-    newchat();Json *m;
-    replace_note(&goal,str(get(item(a,0),"goal")));
-    replace_note(&todo,str(get(item(a,0),"todo")));
+    newchat();Json *m,*first=item(a,0);
+    replace_note(&goal,str(get(first,"goal")));
+    replace_note(&todo,str(get(first,"todo")));
+    Json *v=get(first,"ctx_tokens");if(cJSON_IsNumber(v))task.ctx_tokens=v->valueint;
+    v=get(first,"total_tokens");if(cJSON_IsNumber(v))task.total_tokens=v->valueint;
+    v=get(first,"prompt_total");if(cJSON_IsNumber(v))task.prompt_total=v->valueint;
+    v=get(first,"completion_total");if(cJSON_IsNumber(v))task.completion_total=v->valueint;
+    v=get(first,"cache_hit");if(cJSON_IsNumber(v))task.cache_hit=v->valueint;
+    v=get(first,"tokens");if(cJSON_IsNumber(v))task.tokens=v->valueint;
+    v=get(first,"rounds");if(cJSON_IsNumber(v))task.rounds=v->valueint;
     cJSON_ArrayForEach(m,a){
         const char *role=str(get(m,"role")),*text=str(get(m,"content"));
+        const char *reason=str(get(m,"reasoning_content"));
         message(task.history,role,text);
-        display(!strcmp(role,"user")?"\n你\n":"\n\nDeepSeek\n");display(text);display("\n");
+        display(!strcmp(role,"user")?"\n你\n":"\n\nDeepSeek\n");
+        if(*reason){display("\n思考\n");display_reasoning(reason);end_reasoning();}
+        display(text);display("\n");
     }
     markdown_render();
+    refresh();
     state(L"已恢复问答。下次发送将包含这些内容，工具返回值不会恢复。");
 }
 static void choose_folder(void){
@@ -156,7 +167,7 @@ static int action(int id) {
         if(choice==0){for(int i=0;i<n;i++)think_expanded[i]=1;}
         else if(choice==1){for(int i=0;i<n;i++)think_expanded[i]=0;}
         else if(choice>=2&&choice-2<n)think_expanded[choice-2]^=1;
-        if(choice>=0){refresh();markdown_render();}
+        if(choice>=0){refresh();markdown_render_ex(1);}
         return 1;
     }
     if(id==MODELBTN){
@@ -273,9 +284,9 @@ static int offline_command(void) {
         }else if(!wcscmp(v,L"all")||!wcscmp(v,L"none")){
             int open=!wcscmp(v,L"all");
             for(int i=0;i<think_header_count&&i<MAX_THINK;i++)think_expanded[i]=open;
-            refresh();markdown_render();display(open?"\n已展开全部思考块。\n":"\n已折叠全部思考块。\n");
+            refresh();markdown_render_ex(1);display(open?"\n已展开全部思考块。\n":"\n已折叠全部思考块。\n");
         }else if(*q==0&&n>=1&&n<=think_header_count&&n<=MAX_THINK){
-            think_expanded[n-1]^=1;refresh();markdown_render();
+            think_expanded[n-1]^=1;refresh();markdown_render_ex(1);
             char b[64];wsprintfA(b,"\n思考块 %d 已%s。\n",n,think_expanded[n-1]?"展开":"折叠");display(b);
         }else display("\n用法：/think [n|all|none]；不带参数列出思考块。\n");
     }else if(!wcsncmp(cmd,L"/permission",11)&&(cmd[11]==0||cmd[11]==L' ')){
