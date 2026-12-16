@@ -11,6 +11,7 @@ typedef struct {
     Json *history;
 } Task;
 static Task task;
+#define MAX_TOOL_ROUNDS 200
 static void clear_images(void) {
     for(int i=0;i<task.image_count;i++){free(task.images[i]);task.images[i]=NULL;}
     task.image_count=0;
@@ -182,7 +183,7 @@ static int turn(Task *t) {
         cJSON_InsertItemInArray(history,0,sys);
     }
     int status=0;
-    for(int round=0;round<48&&!cancelled;round++) {
+    for(int round=0;round<MAX_TOOL_ROUNDS&&!cancelled;round++) {
         Json *body=cJSON_CreateObject();
         cJSON_AddBoolToObject(body,"stream",1);
         if(t->bridge) add(body,"session",t->session);
@@ -216,8 +217,14 @@ static int turn(Task *t) {
             if(!t->bridge) {if(t->tools)cJSON_DeleteItemFromArray(history,0);drop(t->history);t->history=history;history=NULL;}
             break;
         }
-        if(t->bridge||!t->tools||round==47||!process_tools(&r,m,history)) {
-            release(&r);status=-6;break;
+        if(t->bridge||!t->tools||round==MAX_TOOL_ROUNDS-1||!process_tools(&r,m,history)) {
+            int limit=!t->bridge&&t->tools&&round==MAX_TOOL_ROUNDS-1;
+            release(&r);
+            if(limit){
+                if(!t->bridge){if(t->tools)cJSON_DeleteItemFromArray(history,0);drop(t->history);t->history=history;history=NULL;}
+                status=-9;
+            }else status=-6;
+            break;
         }
         release(&r);status=-6;
     }

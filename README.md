@@ -68,7 +68,7 @@
 
 ### 技术范围
 
-客户端按 [DeepSeek Chat Completions](https://api-docs.deepseek.com/zh-cn/) 和 [工具调用](https://api-docs.deepseek.com/zh-cn/guides/tool_calls/) 实现。默认使用 `deepseek-flash`，也支持 `deepseek-v4-pro`（Pro 不支持图片）。推理档位可选关闭、Low、High、Max，默认 Low；开启服务端联网时同时声明 `deepseek_web_search` 和 `deepseek_read_url`。每轮最多 48 次模型请求，每次最多 8 个工具调用；含图片请求体上限 24 MiB，图片历史会随上下文发送。长对话和工具结果可能消耗较多流量，必要时新建会话。CLI 可用 `--image FILE` 附加图片、`--session FILE` 读取同账户加密保存的会话继续提问。
+客户端按 [DeepSeek Chat Completions](https://api-docs.deepseek.com/zh-cn/) 和 [工具调用](https://api-docs.deepseek.com/zh-cn/guides/tool_calls/) 实现。默认使用 `deepseek-flash`，也支持 `deepseek-v4-pro`（Pro 不支持图片）。推理档位可选关闭、Low、High、Max，默认 Low；开启服务端联网时同时声明 `deepseek_web_search` 和 `deepseek_read_url`。每轮最多 200 次模型请求，每次最多 8 个工具调用；达到上限时保留上下文并提示发送“继续”，不再直接当作工具异常。含图片请求体上限 24 MiB，图片历史会随上下文发送。长对话和工具结果可能消耗较多流量，必要时新建会话。CLI 可用 `--image FILE` 附加图片、`--session FILE` 读取同账户加密保存的会话继续提问。
 
 也可以用环境变量接入兼容 OpenAI Chat Completions 的 HTTPS 端点：`DEEPSEEK_BASE_URL=https://host[:port][/prefix]`（例如 `https://host/v1`），并用 `DSH_MODEL` / `DSH_MODEL_PRO` 覆盖模型名。端点需支持流式 SSE 与工具调用；`thinking`、`reasoning_effort`、服务端联网工具和图片能力仍按 DeepSeek API 约定发送，第三方端点不保证全部兼容。`deepseek_web_fetch` 仍指向 DeepSeek 官方域名；`/tls` 检查当前配置的聊天端点。
 
