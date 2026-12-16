@@ -184,6 +184,9 @@ static int turn(Task *t) {
     }
     int status=0;
     for(int round=0;round<MAX_TOOL_ROUNDS&&!cancelled;round++) {
+#ifndef TEST
+        end_reasoning();
+#endif
         Json *body=cJSON_CreateObject();
         cJSON_AddBoolToObject(body,"stream",1);
         if(t->bridge) add(body,"session",t->session);

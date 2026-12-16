@@ -140,7 +140,7 @@ static int event(Json *j,Reply *r) {
     const char *s=str(get(delta,"content"));
     if(*s) {
 #ifndef TEST
-        if(r->reason_shown){end_reasoning();r->reason_shown=0;}
+        end_reasoning();r->reason_shown=0;
 #endif
         if(!append(&r->text,s)) return -1;display(s);
     }
