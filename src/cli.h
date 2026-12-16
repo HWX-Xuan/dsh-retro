@@ -9,7 +9,7 @@ static void end_reasoning(void){}
 /* Headless never waits for an interactive approval. */
 static int confirm(const wchar_t *q){(void)q;return 0;}
 static int usage(int code){
-    display("dsh-winxp 0.3.0-preview\n"
+    display("dsh-retro 0.4.0\n"
         "dsh [--profile headless] [--pro] [--effort off|low|high|max] [--online]\n"
         "    [--workspace DIR [--edit|--full-access]] [--batch] [--image FILE]\n"
         "    [--session FILE] \"prompt\"\n"
@@ -28,7 +28,7 @@ static int run(void){
     permission=READ_ONLY;task.effort=1;remember=0;
     for(int i=1;i<argc;i++){
         wchar_t *a=argv[i];
-        if(!wcscmp(a,L"--version")){display("0.3.0-preview\n");return 0;}
+        if(!wcscmp(a,L"--version")){display("0.4.0\n");return 0;}
         if(!wcscmp(a,L"--help")||!wcscmp(a,L"-h"))return usage(0);
         if(!wcscmp(a,L"--sys")){char *s=system_info(0);display(s);free(s);return 0;}
         if(!wcscmp(a,L"--skills")){skills_list();return 0;}

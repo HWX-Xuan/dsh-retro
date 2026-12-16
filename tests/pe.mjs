@@ -1,7 +1,7 @@
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const files=['build/dsh-winxp.exe','build/test.exe','build/dsh.exe']
+const files=['build/dsh-retro.exe','build/test.exe','build/dsh.exe']
 for (const f of files) {
   const data=readFileSync(f)
   const p=data.readUInt32LE(60)

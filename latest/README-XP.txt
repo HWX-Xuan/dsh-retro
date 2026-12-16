@@ -1,7 +1,7 @@
-dsh-retro 0.3.0-preview  XP 验证包（程序文件仍名 dsh-winxp.exe）
+dsh-retro 0.4.0  Win2000 / XP 验证包
 ====================================
 本包仅含程序，不含任何密钥或本机证书。
-请把 dsh-winxp.exe 和 test.exe 复制到 XP 上原有 dsh03 目录并覆盖旧文件。
+请把 dsh-retro.exe 和 test.exe 复制到可写目录后运行。
 保留原来的 local-ca.der、start.bat 和 skills 目录。
 
 本版改动：
@@ -38,7 +38,7 @@ dsh-retro 0.3.0-preview  XP 验证包（程序文件仍名 dsh-winxp.exe）
    - 新增实验性 mcp\*.json stdio MCP 客户端：服务器工具名为
      mcp_<服务器>_<工具>，调用前确认。XP 上只能使用本机可运行的服务器程序。
    - API Key 首次随消息发送后，用 Windows DPAPI 加密保存到
-     %APPDATA%\dsh-winxp\apikey.bin；下次启动自动填回，无需重新输入。
+     %APPDATA%\dsh-retro\apikey.bin；下次启动自动填回，无需重新输入。
      删除该文件即可清除已保存的密钥。
    - /clear-images 会忽略命令前后的空格和换行，移除待发送图片，并把会话历史中的
      图片数据替换为文字占位，避免继续随请求发送。

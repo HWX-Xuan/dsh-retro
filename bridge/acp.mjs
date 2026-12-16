@@ -67,7 +67,7 @@ export class ACP {
     }).finally(()=>{clearTimeout(timer);this.pending.delete(id)})
   }
   async init() {
-    const r=await this.request('initialize',{protocolVersion:1,clientCapabilities:{},clientInfo:{name:'dsh-winxp',version:'0.1.0'}})
+    const r=await this.request('initialize',{protocolVersion:1,clientCapabilities:{},clientInfo:{name:'dsh-retro',version:'0.4.0'}})
     if(r.protocolVersion!==1) throw Error('Expected ACP v1')
     return r
   }

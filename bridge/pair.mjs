@@ -7,7 +7,7 @@ const openssl=process.env.OPENSSL||(existsSync(git)?git:'openssl')
 const run=(...args)=>execFileSync(openssl,args,{cwd:'pair',windowsHide:true,stdio:['ignore','ignore','pipe']})
 mkdirSync('pair',{mode:0o700})
 writeFileSync('pair/extensions.cnf','basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:'+name+(/^[\d.]+$/.test(name)?',IP:'+name:'')+'\n')
-run('req','-new','-x509','-newkey','rsa:2048','-nodes','-sha256','-days','730','-subj','/CN=dsh-winxp local CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign','-keyout','ca.key','-out','ca.pem')
+    run('req','-new','-x509','-newkey','rsa:2048','-nodes','-sha256','-days','730','-subj','/CN=dsh-retro local CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign','-keyout','ca.key','-out','ca.pem')
 try {
   run('req','-new','-newkey','rsa:2048','-nodes','-subj','/CN='+name,'-keyout','server.key','-out','server.csr')
   run('x509','-req','-sha256','-days','365','-in','server.csr','-CA','ca.pem','-CAkey','ca.key','-CAcreateserial','-extfile','extensions.cnf','-out','server.pem')

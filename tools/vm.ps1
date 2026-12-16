@@ -18,7 +18,7 @@ if($Iso){
 }
 $guest=if($System -eq 'xp'){'winxppro'}else{'win2000pro'}
 [void](New-Item -ItemType Directory -Force -Path $dir)
-Copy-Item -LiteralPath (Join-Path $base 'dist\dsh-winxp.flp') -Destination (Join-Path $dir 'client.flp')
+Copy-Item -LiteralPath (Join-Path $base 'dist\dsh-retro.flp') -Destination (Join-Path $dir 'client.flp')
 if(Test-Path -LiteralPath $disk){ throw 'Disk exists. Choose an empty folder.' }
 & $manager -c -s 8GB -a ide -t 0 $disk
 if($LASTEXITCODE -ne 0){throw 'Virtual disk creation failed'}
@@ -26,7 +26,7 @@ $cfg=@"
 .encoding = "UTF-8"
 config.version = "8"
 virtualHW.version = "10"
-displayName = "dsh-winxp ($System)"
+displayName = "dsh-retro ($System)"
 guestOS = "$guest"
 firmware = "bios"
 memsize = "512"

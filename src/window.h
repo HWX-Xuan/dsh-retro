@@ -378,10 +378,10 @@ static int run(void) {
     CoInitialize(NULL);
     WNDCLASSW wc={0};
     wc.style=CS_HREDRAW|CS_VREDRAW;wc.lpfnWndProc=wndproc;wc.hInstance=GetModuleHandleW(NULL);
- wc.hCursor=LoadCursorW(NULL,IDC_ARROW);wc.hIcon=LoadIconW(NULL,IDI_APPLICATION);wc.lpszClassName=L"DshWinXP";
+ wc.hCursor=LoadCursorW(NULL,IDC_ARROW);wc.hIcon=LoadIconW(NULL,IDI_APPLICATION);wc.lpszClassName=L"DshRetro";
     if(!RegisterClassW(&wc)) return 3;
     int width=GetSystemMetrics(SM_CXSCREEN),height=GetSystemMetrics(SM_CYSCREEN);
- HWND h=CreateWindowW(wc.lpszClassName,L"dsh-retro  /  0.3.0-preview",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
+ HWND h=CreateWindowW(wc.lpszClassName,L"dsh-retro  /  0.4.0",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
         CW_USEDEFAULT,CW_USEDEFAULT,min(1080,width-8),min(750,height-44),NULL,NULL,wc.hInstance,NULL);
     if(!h) return 4;
     STARTUPINFOW si={0};

@@ -32,11 +32,11 @@ function Save-ClientView([string]$path) {
 }
 $env:APPDATA=(Get-Location).Path
 $env:DEEPSEEK_API_KEY=''
-$p=Start-Process -FilePath .\dsh-winxp.exe -PassThru -WindowStyle Hidden
+$p=Start-Process -FilePath .\dsh-retro.exe -PassThru -WindowStyle Hidden
 $hwnd=[IntPtr]::Zero
 try {
     for($i=0;$i -lt 70;$i++){
- $hwnd=[NativeXP]::FindWindowEx(0,$hwnd,'DshWinXP','dsh-retro  /  0.3.0-preview')
+  $hwnd=[NativeXP]::FindWindowEx(0,$hwnd,'DshRetro','dsh-retro  /  0.4.0')
         if($hwnd -ne 0){
             $owner=0
             [void][NativeXP]::GetWindowThreadProcessId($hwnd,[ref]$owner)

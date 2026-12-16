@@ -42,5 +42,5 @@ for(const kind of ['desktop','test','cli']){
   const test=kind==='test',cli=kind==='cli'
   run(cc,[...flags,'-Ivendor/cjson','-Ibuild','-std=c99','-DNAN=__builtin_nan(\x22\x22)','-fno-math-errno','-D__NO_ISOCEXT','-DCJSON_NESTING_LIMIT=48','-Wall','-Wextra','-Wno-missing-field-initializers','-DUNICODE','-D_UNICODE','-D__USE_MINGW_ANSI_STDIO=0','-finput-charset=UTF-8','-fexec-charset=UTF-8',
     ...(test?['-DTEST','-mconsole']:cli?['-DCLI','-mconsole','-Wno-unused-function']:['-mwindows']),...(process.argv.includes('--capture')?['-DCAPTURE']:[]),'-nostdlib','-Wl,-e,_start,--major-os-version,5,--minor-os-version,0,--major-subsystem-version,5,--minor-subsystem-version,0,--no-insert-timestamp,--disable-auto-import',
-    'src/main.c','vendor/cjson/cJSON.c',lib,'-lgdi32','-luser32','-lws2_32','-ladvapi32','-lcrypt32','-lshell32','-lole32','-lcomdlg32','-lkernel32','-lmsvcrt','-lgcc','-s','-o',test?'build/test.exe':cli?'build/dsh.exe':'build/dsh-winxp.exe'],{stdio:'inherit'})
+    'src/main.c','vendor/cjson/cJSON.c',lib,'-lgdi32','-luser32','-lws2_32','-ladvapi32','-lcrypt32','-lshell32','-lole32','-lcomdlg32','-lkernel32','-lmsvcrt','-lgcc','-s','-o',test?'build/test.exe':cli?'build/dsh.exe':'build/dsh-retro.exe'],{stdio:'inherit'})
 }

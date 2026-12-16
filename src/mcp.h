@@ -152,7 +152,7 @@ static int mcp_load_server(const char *file,const wchar_t *dir) {
     if(!mcp_spawn(s,command,args,dir)){drop(m);return 0;}
     Json *params=cJSON_CreateObject();add(params,"protocolVersion","2024-11-05");
     put(params,"capabilities",cJSON_CreateObject());
-    Json *ci=cJSON_CreateObject();add(ci,"name","dsh-winxp");add(ci,"version","0.3");put(params,"clientInfo",ci);
+    Json *ci=cJSON_CreateObject();add(ci,"name","dsh-retro");add(ci,"version","0.4");put(params,"clientInfo",ci);
     char *err=NULL;Json *resp=mcp_request(s,"initialize",params,8000,&err);
     drop(params);
     if(!resp){if(err)free(err);mcp_discard(s);drop(m);return 0;}

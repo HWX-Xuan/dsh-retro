@@ -1,4 +1,4 @@
-# 0.2.0-preview 验证记录
+# 0.4.0 验证记录（含 0.2 历史）
 
 2026-12-14 · TDM-GCC 9.2.0 · Node.js 22.20.0 · 32 位 x86。同一份客户端用于两个系统。参考 DeepSeek Harness 的 bb6cdc382 和 dsh-win7 的 2418d27。
 
@@ -44,7 +44,7 @@ HTTP 401 仅验证认证失败的路径。上述结果不代表已完成付费�
 
 将便携包解压到可写目录，运行 `test.exe` 检查基础逻辑。在空的临时目录内放置 test.exe 和 skills 子目录，运行 `test.exe --files` 完成完整的离线测试。该选项会创建测试文件、运行固定命令并在进程内使用隔离的 APPDATA，重复运行应使用新的空目录。
 
-已有 VMware 系统可以在进入桌面后挂载 `dsh-winxp.flp`。这是一张数据软盘。运行 `A:\CHECK.BAT` 会把测试文件复制到新建的临时目录、执行上述测试、写入 A 盘 RESULT.TXT 并启动桌面程序。查看最后一行是否为 EXIT 0。只复制试用可用 `A:\COPYDSH.BAT`。
+已有 VMware 系统可以在进入桌面后挂载 `dsh-retro.flp`。这是一张数据软盘。运行 `A:\CHECK.BAT` 会把测试文件复制到新建的临时目录、执行上述测试、写入 A 盘 RESULT.TXT 并启动桌面程序。查看最后一行是否为 EXIT 0。只复制试用可用 `A:\COPYDSH.BAT`。
 
 没有虚拟机时，可在编译后运行以下 PowerShell 命令创建空白配置，需要 VMware Workstation 及自行提供的安装介质。脚本配置按需增长的 8 GB 磁盘和 512 MB 内存，网卡默认断开，不下载系统。
 

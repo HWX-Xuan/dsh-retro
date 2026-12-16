@@ -67,7 +67,7 @@ static char *fetch_url(const char *url) {
     setsockopt(c->sock,SOL_SOCKET,SO_RCVTIMEO,(char*)&timeout,sizeof timeout);
     setsockopt(c->sock,SOL_SOCKET,SO_SNDTIMEO,(char*)&timeout,sizeof timeout);
     if(!cancelled&&handshake(c,host,2)&&!connect(c->sock,(struct sockaddr*)&addr,sizeof addr)){
-        wsprintfA(request,"GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: dsh-winxp/0.3\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n",url[8+n]?url+8+n:"/",host);
+        wsprintfA(request,"GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: dsh-retro/0.4\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n",url[8+n]?url+8+n:"/",host);
         if(!br_sslio_write_all(&c->io,request,strlen(request))&&!br_sslio_flush(&c->io))answer=document(c);
     }
     EnterCriticalSection(&socketLock);active=INVALID_SOCKET;closesocket(c->sock);LeaveCriticalSection(&socketLock);

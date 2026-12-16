@@ -99,7 +99,7 @@ static Json *recall_file(const wchar_t *file){
 static int save_secret(const char *key) {
     if(!*store_dir||!key||!*key||strlen(key)>512)return 0;
     DATA_BLOB in={(DWORD)strlen(key)+1,(BYTE*)key},out={0};
-    if(!CryptProtectData(&in,L"dsh-winxp-key",NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out))return 0;
+    if(!CryptProtectData(&in,L"dsh-retro-key",NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out))return 0;
     wchar_t path[MAX_PATH],tmp[MAX_PATH];
     wsprintfW(path,L"%s\\apikey.bin",store_dir);wsprintfW(tmp,L"%s.tmp",path);
     HANDLE h=CreateFileW(tmp,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,0,NULL);
@@ -126,13 +126,37 @@ static char *load_secret(void) {
     free(data);
     return key;
 }
+static void migrate_legacy_store(const wchar_t *old_dir) {
+    if(GetFileAttributesW(old_dir)==INVALID_FILE_ATTRIBUTES)return;
+    wchar_t mask[MAX_PATH];wsprintfW(mask,L"%s\\*.dsh",old_dir);
+    WIN32_FIND_DATAW fd;HANDLE h=FindFirstFileW(mask,&fd);
+    if(h!=INVALID_HANDLE_VALUE){
+        do {
+            if(!(fd.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))){
+                wchar_t src[MAX_PATH],dst[MAX_PATH];
+                wsprintfW(src,L"%s\\%s",old_dir,fd.cFileName);
+                wsprintfW(dst,L"%s\\%s",store_dir,fd.cFileName);
+                if(GetFileAttributesW(dst)==INVALID_FILE_ATTRIBUTES)CopyFileW(src,dst,FALSE);
+            }
+        }while(FindNextFileW(h,&fd));
+        FindClose(h);
+    }
+    wchar_t src[MAX_PATH],dst[MAX_PATH];
+    wsprintfW(src,L"%s\\apikey.bin",old_dir);
+    wsprintfW(dst,L"%s\\apikey.bin",store_dir);
+    if(GetFileAttributesW(src)!=INVALID_FILE_ATTRIBUTES&&GetFileAttributesW(dst)==INVALID_FILE_ATTRIBUTES)CopyFileW(src,dst,FALSE);
+}
 static void recent_files(void){
     memset(recent,0,sizeof recent);
     DWORD n=GetEnvironmentVariableW(L"APPDATA",store_dir,190);
     if(!n||n>=190){store_dir[0]=0;remember=0;return;}
-    lstrcatW(store_dir,L"\\dsh-winxp");
+    lstrcatW(store_dir,L"\\dsh-retro");
     CreateDirectoryW(store_dir,NULL);
     if(!safe_dir(store_dir)){store_dir[0]=0;remember=0;return;}
+    {
+        wchar_t old_dir[MAX_PATH];DWORD m=GetEnvironmentVariableW(L"APPDATA",old_dir,190);
+        if(m&&m<190){lstrcatW(old_dir,L"\\dsh-winxp");migrate_legacy_store(old_dir);}
+    }
     wchar_t mask[MAX_PATH];wsprintfW(mask,L"%s\\*.dsh",store_dir);
     WIN32_FIND_DATAW fd;
     HANDLE h=FindFirstFileW(mask,&fd);
@@ -174,7 +198,7 @@ static int persist_chat(void){
     if(!s)return 0;
     DATA_BLOB in={(DWORD)strlen(s)+1,(BYTE*)s},out={0};
     int ok=0;
-    if(in.cbData<=1048576&&CryptProtectData(&in,L"dsh-winxp",NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out)){
+    if(in.cbData<=1048576&&CryptProtectData(&in,L"dsh-retro",NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out)){
         wchar_t tmp[MAX_PATH],file[MAX_PATH];
         if(*current_file)lstrcpyW(file,current_file);
         else {
