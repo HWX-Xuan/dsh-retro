@@ -32,6 +32,7 @@ static void restore(Json *a) {
     newchat();Json *m,*first=item(a,0);
     replace_note(&goal,str(get(first,"goal")));
     replace_note(&todo,str(get(first,"todo")));
+    lstrcpynA(task.title,str(get(first,"title")),sizeof task.title);
     Json *v=get(first,"ctx_tokens");if(cJSON_IsNumber(v))task.ctx_tokens=v->valueint;
     v=get(first,"total_tokens");if(cJSON_IsNumber(v))task.total_tokens=v->valueint;
     v=get(first,"prompt_total");if(cJSON_IsNumber(v))task.prompt_total=v->valueint;
@@ -164,9 +165,9 @@ static int action(int id) {
             names[i+2]=label[i];
         }
         int choice=popup(id,names,n+2,-1);
-        if(choice==0){for(int i=0;i<n;i++)think_expanded[i]=1;}
+        if(choice==0){for(int i=0;i<n;i++){think_expanded[i]=1;think_auto[i]=0;}}
         else if(choice==1){for(int i=0;i<n;i++)think_expanded[i]=0;}
-        else if(choice>=2&&choice-2<n)think_expanded[choice-2]^=1;
+        else if(choice>=2&&choice-2<n){int id=choice-2;think_auto[id]=0;think_expanded[id]^=1;}
         if(choice>=0){refresh();markdown_render_ex(1);}
         return 1;
     }
@@ -283,10 +284,10 @@ static int offline_command(void) {
             display("\n");
         }else if(!wcscmp(v,L"all")||!wcscmp(v,L"none")){
             int open=!wcscmp(v,L"all");
-            for(int i=0;i<think_header_count&&i<MAX_THINK;i++)think_expanded[i]=open;
+ for(int i=0;i<think_header_count&&i<MAX_THINK;i++){think_expanded[i]=open;think_auto[i]=0;}
             refresh();markdown_render_ex(1);display(open?"\n已展开全部思考块。\n":"\n已折叠全部思考块。\n");
         }else if(*q==0&&n>=1&&n<=think_header_count&&n<=MAX_THINK){
-            think_expanded[n-1]^=1;refresh();markdown_render_ex(1);
+ think_auto[n-1]=0;think_expanded[n-1]^=1;refresh();markdown_render_ex(1);
             char b[64];wsprintfA(b,"\n思考块 %d 已%s。\n",n,think_expanded[n-1]?"展开":"折叠");display(b);
         }else display("\n用法：/think [n|all|none]；不带参数列出思考块。\n");
     }else if(!wcsncmp(cmd,L"/permission",11)&&(cmd[11]==0||cmd[11]==L' ')){

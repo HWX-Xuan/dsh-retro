@@ -1,6 +1,7 @@
 /* Direct mode exchanges OpenAI-compatible messages. ACP owns its own history. */
 typedef struct {
     char key[514],host[242],session[48];
+    char title[128];
     int bridge,pro,tools,effort,online,tokens,rounds;
     int total_tokens,ctx_tokens,prompt_total,completion_total,cache_hit;
     char error[768];

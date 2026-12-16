@@ -6,6 +6,7 @@ enum { MODE=101, KEY, HOST, NEWCHAT, SAVE, LOAD, LOG, PROMPT, SEND, STOP, STATE,
 #define FINISH (WM_APP+2)
 #define ASK (WM_APP+3)
 #define PROGRESS (WM_APP+4)
+#define TITLE (WM_APP+5)
 #ifndef CFM_LINK
 #define CFM_LINK 0x00000020
 #endif
@@ -27,6 +28,7 @@ enum { MODE=101, KEY, HOST, NEWCHAT, SAVE, LOAD, LOG, PROMPT, SEND, STOP, STATE,
 #endif
 static wchar_t *live_trace;
 static HWND win,ui[LAST];
+static int quiet_output;
 static HFONT normal,title,small,bold;
 static HBRUSH paper,rail,card,blue;
 static int busy,frame,bridgeMode,page,rich,thinking_depth;
@@ -37,6 +39,8 @@ static int think_header_count,think_next_id;
 #define THINK_LIVE_LIMIT 2000
 static int think_live_hidden;
 static size_t think_live_len;
+static int think_live_id;
+static unsigned char think_auto[MAX_THINK];
 static int think_any_open(void){for(int i=0;i<MAX_THINK;i++)if(think_expanded[i])return 1;return 0;}
 static int think_all_open(void){if(!think_header_count)return 0;for(int i=0;i<think_header_count&&i<MAX_THINK;i++)if(!think_expanded[i])return 0;return 1;}
 static const COLORREF ink=RGB(237,238,242),accent=RGB(139,182,255),bg=RGB(21,21,24),
@@ -133,8 +137,8 @@ static void layout(int w,int h) {
     place(ACCESS,x+45,h-82,126,34);
     place(THINK,x+176,h-82,74,34);visible(THINK,!bridgeMode);
     place(MODELBTN,w-236,h-82,156,34);
-    place(SEND,w-69,h-84,36,36);place(STOP,w-69,h-84,36,36);
-    visible(SEND,!busy);visible(STOP,busy);
+    place(SEND,w-69,h-84,36,36);place(STOP,busy?w-111:w-69,h-84,36,36);
+    visible(SEND,1);visible(STOP,busy);
     place(STATE,x+2,h-30,w-x-18,24);
 }
 static void compact_tokens(wchar_t *out,int v){
@@ -227,6 +231,7 @@ static size_t rich_size,rich_cap;
 static void source_reset(void){
     free(rich_source);rich_source=NULL;rich_size=rich_cap=0;thinking_depth=0;
     memset(think_expanded,0,sizeof think_expanded);
+    memset(think_auto,0,sizeof think_auto);
     think_header_count=0;think_next_id=0;
     think_live_hidden=0;think_live_len=0;
 }
@@ -270,6 +275,7 @@ static void append_text(const wchar_t *s) {
     free(text);
 }
 static void display(const char *s) {
+    if(quiet_output)return;
     wchar_t *w=wide(s);if(w)SendMessageW(win,OUTPUT,0,(LPARAM)w);free(w);
 }
 static void display_reasoning(const char *s) {
@@ -289,6 +295,7 @@ static void display_reasoning(const char *s) {
     if(!thinking_depth){
         wchar_t mark[2]={0xE000,(wchar_t)(0xE100+(think_next_id++%MAX_THINK))};
         source_append(mark,2);thinking_depth=1;
+        think_live_id=think_next_id-1;
         think_live_hidden=0;think_live_len=0;
     }
     source_append(text,j);
@@ -297,6 +304,7 @@ static void display_reasoning(const char *s) {
         think_live_len+=(size_t)n;
         if(think_live_len>=THINK_LIVE_LIMIT){
             think_live_hidden=1;
+            if(think_live_id>=0&&think_live_id<MAX_THINK){think_auto[think_live_id]=1;think_expanded[think_live_id]=0;}
             const wchar_t *note=L"\r\n[思考内容较长，已自动折叠；服务器仍在继续思考…]\r\n";
             ui_insert_text(note,note,lstrlenW(note));
         }
@@ -369,7 +377,7 @@ static void markdown_render_ex(int preserve) {
         if(c==0xE000){
             int id=0;
             if(i+1<rich_size&&rich_source[i+1]>=0xE100&&rich_source[i+1]<0xE100+MAX_THINK){id=rich_source[i+1]-0xE100;i++;}
-            if(id<MAX_THINK&&think_expanded[id])filtered[k++]=0xE002;else skip=1;
+            if(id<MAX_THINK&&think_expanded[id]&&!think_auto[id])filtered[k++]=0xE002;else skip=1;
             continue;
         }
         if(c==0xE001){
@@ -427,7 +435,7 @@ static void markdown_render_ex(int preserve) {
         if(len==2&&!wcsncmp(line,L"思考",2)){
             int id=think_header_count;
             wchar_t label[80];
-            int open=id<MAX_THINK&&think_expanded[id];
+            int open=id<MAX_THINK&&think_expanded[id]&&!think_auto[id];
             wsprintfW(label,L"思考 %d  %s  点击%s",id+1,open?L"\u25be":L"\u25b8",open?L"折叠":L"展开");
             DWORD s0=0,e0=0,s1=0,e1=0;
             SendMessageW(ui[LOG],EM_GETSEL,(WPARAM)&s0,(LPARAM)&e0);

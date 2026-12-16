@@ -3,6 +3,10 @@
 #include "../tests/render.h"
 #endif
 #include <wincrypt.h>
+static unsigned chat_epoch;
+static wchar_t *queued[4];static int queued_count;
+static void queue_clear(void){for(int i=0;i<queued_count;i++){free(queued[i]);queued[i]=NULL;}queued_count=0;}
+static int queue_push(const wchar_t *s){if(queued_count>=4)return 0;queued[queued_count]=_wcsdup(s);if(!queued[queued_count])return 0;queued_count++;return 1;}
 static void secret(void) {
     static wchar_t initial[514];
     static int loaded;
@@ -20,6 +24,7 @@ static void secret(void) {
 }
 static void newchat(void) {
     close_job();
+    queue_clear();
     if(permission==FULL_ACCESS)permission=EDIT_FILES;
     replace_note(&goal,"");replace_note(&todo,"");
     clear_images();
@@ -27,6 +32,8 @@ static void newchat(void) {
     task.total_tokens=task.ctx_tokens=task.prompt_total=task.completion_total=task.cache_hit=0;
     drop(task.history);task.history=cJSON_CreateArray();
     task.session[0]=0;
+    task.title[0]=0;
+    chat_epoch++;
     SetWindowTextW(ui[LOG],L"");
     source_reset();
     SetWindowTextW(ui[PROMPT],L"");
@@ -76,14 +83,75 @@ static void history_file(int save) {
 static void toggle(int on) {
     busy=on;
     for(int i=MODE;i<LAST;i++)if(ui[i]&&i!=LOG&&i!=OTHER&&i!=STATE&&i!=LABEL&&i!=CHAT&&i!=TRACE)
-        EnableWindow(ui[i],!on&&(!bridgeMode||(i!=SAVE&&i!=LOAD&&i!=FOLDER&&i!=SKILLS)));
-    visible(SEND,!on);visible(STOP,on);
+        EnableWindow(ui[i],(!on||i==PROMPT||i==SEND||i==STOP)&&(!bridgeMode||(i!=SAVE&&i!=LOAD&&i!=FOLDER&&i!=SKILLS)));
+    visible(SEND,1);visible(STOP,on);
     EnableWindow(ui[STOP],on);
+    {RECT r;GetClientRect(win,&r);layout(r.right,r.bottom);}
     if(!on) SetFocus(ui[PROMPT]);
+}
+typedef struct { char key[514],prompt[1200]; unsigned epoch; } TitleJob;
+typedef struct { char title[128]; unsigned epoch; } TitleResult;
+static void clean_title(const char *raw,char *out,int cap) {
+    out[0]=0;
+    wchar_t *w=wide(raw);if(!w)return;
+    wchar_t clean[128];int n=0;
+    for(wchar_t *p=w;*p&&n<110;p++){
+        wchar_t c=*p;
+        if(c==L'"'||c==L'\''||c==L'`'||c==L'“'||c==L'”'||c==L'‘'||c==L'’')continue;
+        if(c==L'\r'||c==L'\n'||c==L'\t')c=L' ';
+        if(c<32)continue;
+        if(c==L' '&&(n==0||clean[n-1]==L' '))continue;
+        clean[n++]=c;
+    }
+    clean[n]=0;
+    wchar_t *s=clean;
+    if(!wcsncmp(s,L"标题：",3)||!wcsncmp(s,L"标题:",3))s+=3;
+    while(*s==L' ')s++;
+    while(n>0&&clean[n-1]==L' ')clean[--n]=0;
+    char *u=utf(s);if(u){lstrcpynA(out,u,cap);free(u);}
+    free(w);
+}
+static DWORD WINAPI title_worker(void *arg) {
+    TitleJob *job=(TitleJob*)arg;TitleResult *res=calloc(1,sizeof *res);
+    if(!res){SecureZeroMemory(job->key,sizeof job->key);free(job);return 0;}
+    res->epoch=job->epoch;
+    Json *body=cJSON_CreateObject(),*messages=cJSON_CreateArray();
+    if(body&&messages){
+        add(body,"model",api_model);
+        cJSON_AddBoolToObject(body,"stream",1);
+        add(cJSON_AddObjectToObject(body,"thinking"),"type","disabled");
+        message(messages,"system","用不超过 12 个中文字符概括用户的问题，作为对话标题。只输出标题本身，不要引号、句号或解释。");
+        message(messages,"user",job->prompt);
+        cJSON_AddItemToObject(body,"messages",messages);
+        char *json=cJSON_PrintUnformatted(body);
+        if(json){
+            Reply r={0};
+            quiet_output=1;
+            int code=post(api_host,0,job->key,json,&r);
+            quiet_output=0;
+            if(code==200&&r.text.s)clean_title(r.text.s,res->title,sizeof res->title);
+            release(&r);free(json);
+        }
+    }else drop(messages);
+    drop(body);
+    SecureZeroMemory(job->key,sizeof job->key);
+    free(job);
+    if(!res->title[0]){free(res);return 0;}
+    if(!PostMessageW(win,TITLE,0,(LPARAM)res))free(res);
+    return 0;
+}
+static void start_title_job(const char *prompt,const char *key) {
+    if(!prompt||!*prompt||!key||!*key)return;
+    TitleJob *job=calloc(1,sizeof *job);if(!job)return;
+    lstrcpynA(job->key,key,sizeof job->key);
+    lstrcpynA(job->prompt,prompt,sizeof job->prompt);
+    job->epoch=chat_epoch;
+    title_worker(job);
 }
 static DWORD WINAPI worker(void *unused) {
     (void)unused;
     int status=diagnosing?post("api.deepseek.com",0,"","",NULL):turn(&task);
+    if(status==200&&!bridgeMode&&!*task.title&&*task.key&&task.prompt)start_title_job(task.prompt,task.key);
     SecureZeroMemory(task.key,sizeof task.key);
     free(task.prompt);task.prompt=NULL;
     PostMessageW(win,FINISH,status,0);
@@ -99,7 +167,18 @@ static int random_id(char *s) {
     return ok;
 }
 static void submit(void) {
-    if(busy) return;
+    if(busy){
+        if(bridgeMode)return;
+        int n=GetWindowTextLengthW(ui[PROMPT]);if(!n)return;
+        if(task.image_count){state(L"排队暂不支持图片，请等当前回复结束。");return;}
+        wchar_t *p=calloc(n+1,sizeof *p);
+        if(!p)return;
+        GetWindowTextW(ui[PROMPT],p,n+1);
+        if(!queue_push(p)){free(p);state(L"排队已满，最多保留 4 条。");return;}
+        free(p);SetWindowTextW(ui[PROMPT],L"");
+        wchar_t msg[80];wsprintfW(msg,L"已排队 %d 条，当前回复结束后自动发送。",queued_count);
+        state(msg);return;
+    }
     if(!bridgeMode){
         wchar_t rawcmd[100],*cmd;GetWindowTextW(ui[PROMPT],rawcmd,100);cmd=trim_line(rawcmd);
         if(!wcscmp(cmd,L"/tls")){
@@ -149,6 +228,14 @@ static void submit(void) {
     if(thread) CloseHandle(thread);
     else {free(task.prompt);SecureZeroMemory(task.key,sizeof task.key);toggle(0);state(L"无法创建工作线程。");}
 }
+static void queue_next(void) {
+    if(!queued_count||busy||GetWindowTextLengthW(ui[PROMPT]))return;
+    wchar_t *q=queued[0];
+    memmove(queued,queued+1,(queued_count-1)*sizeof *queued);
+    queued_count--;queued[queued_count]=NULL;
+    SetWindowTextW(ui[PROMPT],q);free(q);
+    submit();
+}
 static void finish(int code) {
     if(code==-1)close_job();
     toggle(0);
@@ -165,7 +252,7 @@ static void finish(int code) {
             if(persist_chat()){recent_files();state(L"已完成    ·    问答已加密保存");}
             else state(L"已完成，保存失败，请手动导出。");
         }else state(L"已完成    ·    Ctrl + Enter 发送下一条消息");
-        markdown_render();refresh();return;
+        markdown_render();refresh();queue_next();return;
     }
     const wchar_t *reason=code==-1?L"已停止":code==-2?L"未找到有效的 bridge.der":
         code==-3?L"主机名解析失败":code==-4?L"连接失败，请检查网络和主机":
@@ -182,6 +269,7 @@ static void finish(int code) {
     }
     state(L"已保留输入内容。重试前请确认工具是否已执行。");
     markdown_render();
+    queue_next();
 }
 static LRESULT CALLBACK wndproc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
     switch(msg) {
@@ -223,7 +311,7 @@ static LRESULT CALLBACK wndproc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
                 long cp=el->chrg.cpMin;
                 for(int i=0;i<think_header_count&&i<MAX_THINK;i++){
                     if(cp>=(long)think_header_pos[i]&&cp<(long)think_header_end[i]){
-                        think_expanded[i]^=1;refresh();markdown_render_ex(1);break;
+                        think_auto[i]=0;think_expanded[i]^=1;refresh();markdown_render_ex(1);break;
                     }
                 }
                 return 0;
@@ -259,8 +347,20 @@ static LRESULT CALLBACK wndproc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         state(info);return 0;
     }
     case OUTPUT:append_text((const wchar_t*)lp);return 0;
- case ASK:return MessageBoxW(h,(const wchar_t*)lp,L"dsh-retro  /  确认操作",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2);
+    case ASK:return MessageBoxW(h,(const wchar_t*)lp,L"dsh-retro  /  确认操作",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2);
     case FINISH:finish((int)wp);return 0;
+    case TITLE:{
+        TitleResult *tr=(TitleResult*)lp;
+        if(tr){
+            if(tr->epoch==chat_epoch&&!*task.title&&tr->title[0]&&!bridgeMode){
+                lstrcpynA(task.title,tr->title,sizeof task.title);
+                if(remember)persist_chat();
+                recent_files();refresh();
+            }
+            free(tr);
+        }
+        return 0;
+    }
     case WM_CLOSE:if(busy){stop_request();state(L"正在停止，请稍后关闭。");return 0;}DestroyWindow(h);return 0;
     case WM_DESTROY:PostQuitMessage(0);return 0;
     }

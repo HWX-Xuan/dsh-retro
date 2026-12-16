@@ -148,7 +148,8 @@ static void recent_files(void){
     FindClose(h);
     for(int i=0;i<SAVED&&*recent[i].path;i++) {
         Json *a=recall_file(recent[i].path);
-        wchar_t *title=wide(str(get(item(a,0),"content")));
+        const char *saved_title=str(get(item(a,0),"title"));
+        wchar_t *title=wide(*saved_title?saved_title:str(get(item(a,0),"content")));
         for(wchar_t *p=title;*p;p++)if(*p<32)*p=' ';
         lstrcpynW(recent[i].title,*title?title:L"无法读取",62);
         drop(a);free(title);
@@ -160,6 +161,7 @@ static int persist_chat(void){
     if(first){
         if(goal)add(first,"goal",goal);
         if(todo)add(first,"todo",todo);
+        if(*task.title)add(first,"title",task.title);
         cJSON_AddNumberToObject(first,"ctx_tokens",task.ctx_tokens);
         cJSON_AddNumberToObject(first,"total_tokens",task.total_tokens);
         cJSON_AddNumberToObject(first,"prompt_total",task.prompt_total);
