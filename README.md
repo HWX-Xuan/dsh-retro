@@ -1,5 +1,7 @@
 # dsh-retro
 
+[English](README_EN.md) · [更新日志](CHANGELOG.md)
+
 [下载 0.4.0](https://github.com/HWX-Xuan/dsh-retro/releases/tag/v0.4.0) · [验证记录](docs/TESTING.md) · [MIT 许可](LICENSE)
 
 面向 Windows XP 和 Windows 2000 的非官方原生 Win32 智能体。**任务循环和工具在旧电脑本机运行，模型推理由 DeepSeek API 提供。** 使用本机模式无须另一台电脑。也可以连接现代主机上的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)。
@@ -8,7 +10,7 @@
 
 0.4.0 已在中文 XP 和 Windows 2000 虚拟机中启动并经过本机测试。它包含服务端联网、思考模式与按轮次独立折叠、Markdown 富文本渲染、图片输入、token/上下文显示、后台作业、持久终端、MCP、API Key 本地加密保存、自动会话标题、待发送消息排队和更多本机工具；当前不含原版 Electron 桌面和本地 Cordis 运行时。
 
-0.4.0 Release 已附带 `dsh-retro.exe`、`dsh-retro.zip`、`test.exe` 和 `README-XP.txt`，可直接下载。
+0.4.0 Release 已附带 `dsh-retro.exe`、`dsh-retro.zip`、`dsh-retro-0.4.0-floppy.zip`（1.44 MB FAT12 数据软盘镜像）、`test.exe` 和 `README-XP.txt`，可直接下载。
 
 ![新版桌面](docs/client.png)
 
